@@ -356,6 +356,8 @@ internal enum T {
     internal static let backupFilePasswordTitle = T.tr("Localizable", "backup__backup_file_password_title", fallback: "Set a password for this backup file")
     /// Backup removal
     internal static let backupRemoval = T.tr("Localizable", "backup__backup_removal", fallback: "Backup removal")
+    /// The encryption keys couldn't be created. Restart your device. If that doesn't help, check that there is free storage space and that iCloud Keychain is on.
+    internal static let cantCreateKeysMsg = T.tr("Localizable", "backup__cant_create_keys_msg", fallback: "The encryption keys couldn't be created. Restart your device. If that doesn't help, check that there is free storage space and that iCloud Keychain is on.")
     /// Can't read this file. It can be damaged, or there was an error while trying to access it. Please choose another one
     internal static let cantReadFileError = T.tr("Localizable", "backup__cant_read_file_error", fallback: "Can't read this file. It can be damaged, or there was an error while trying to access it. Please choose another one")
     /// Change your password
@@ -434,6 +436,16 @@ internal enum T {
     internal static let enterPasswordTitle = T.tr("Localizable", "backup__enter_password_title", fallback: "Type in a password for this backup file to proceed with the import process")
     /// Wrong password! Please try again. Also, check if iCloud Keychain is enabled, or import the required keys manually from the device that created this backup.
     internal static let enterPasswordWrongPassword = T.tr("Localizable", "backup__enter_password_wrong_password", fallback: "Wrong password! Please try again. Also, check if iCloud Keychain is enabled, or import the required keys manually from the device that created this backup.")
+    /// The encryption keys couldn't be created
+    internal static let errorCantCreateKeys = T.tr("Localizable", "backup__error_cant_create_keys", fallback: "The encryption keys couldn't be created")
+    /// The encryption keys of the iCloud backup are missing
+    internal static let errorMissingAllKeys = T.tr("Localizable", "backup__error_missing_all_keys", fallback: "The encryption keys of the iCloud backup are missing")
+    /// The encryption key of the iCloud backup is missing
+    internal static let errorMissingSystemKey = T.tr("Localizable", "backup__error_missing_system_key", fallback: "The encryption key of the iCloud backup is missing")
+    /// The backup password is needed on this device
+    internal static let errorMissingUserKey = T.tr("Localizable", "backup__error_missing_user_key", fallback: "The backup password is needed on this device")
+    /// Some data in the iCloud backup can't be read
+    internal static let errorUnreadableRecords = T.tr("Localizable", "backup__error_unreadable_records", fallback: "Some data in the iCloud backup can't be read")
     /// Error while exporting the file
     internal static let errorWhileExportingFile = T.tr("Localizable", "backup__error_while_exporting_file", fallback: "Error while exporting the file")
     /// Export
@@ -524,6 +536,40 @@ internal enum T {
     internal static let migrationSubtitle = T.tr("Localizable", "backup__migration_subtitle", fallback: "Please wait...")
     /// Upgrade in progress
     internal static let migrationTitle = T.tr("Localizable", "backup__migration_title", fallback: "Upgrade in progress")
+    /// Clear backup
+    internal static let missingKeyClearAction = T.tr("Localizable", "backup__missing_key_clear_action", fallback: "Clear backup")
+    /// Everything in your iCloud backup will be deleted and replaced with the data on this device. This can't be undone.
+    internal static let missingKeyClearConfirmMsg = T.tr("Localizable", "backup__missing_key_clear_confirm_msg", fallback: "Everything in your iCloud backup will be deleted and replaced with the data on this device. This can't be undone.")
+    /// Clear the iCloud backup?
+    internal static let missingKeyClearConfirmTitle = T.tr("Localizable", "backup__missing_key_clear_confirm_title", fallback: "Clear the iCloud backup?")
+    /// The iCloud backup couldn't be cleared. Check your internet connection and try again. Nothing was changed.
+    internal static let missingKeyClearFailed = T.tr("Localizable", "backup__missing_key_clear_failed", fallback: "The iCloud backup couldn't be cleared. Check your internet connection and try again. Nothing was changed.")
+    /// Clear the iCloud backup and start it again with the data on this device.
+    internal static let missingKeyClearMsg = T.tr("Localizable", "backup__missing_key_clear_msg", fallback: "Clear the iCloud backup and start it again with the data on this device.")
+    /// I don't have the keys
+    internal static let missingKeyClearTitle = T.tr("Localizable", "backup__missing_key_clear_title", fallback: "I don't have the keys")
+    /// If you exported your encryption keys to a file, import it to restore access.
+    internal static let missingKeyImportMsg = T.tr("Localizable", "backup__missing_key_import_msg", fallback: "If you exported your encryption keys to a file, import it to restore access.")
+    /// Import the missing keys
+    internal static let missingKeyImportTitle = T.tr("Localizable", "backup__missing_key_import_title", fallback: "Import the missing keys")
+    /// Open the Settings app, tap your name, then iCloud, and make sure Passwords & Keychain is turned on. The missing keys may sync back on their own.
+    internal static let missingKeyKeychainMsg = T.tr("Localizable", "backup__missing_key_keychain_msg", fallback: "Open the Settings app, tap your name, then iCloud, and make sure Passwords & Keychain is turned on. The missing keys may sync back on their own.")
+    /// Make sure iCloud Keychain is on
+    internal static let missingKeyKeychainTitle = T.tr("Localizable", "backup__missing_key_keychain_title", fallback: "Make sure iCloud Keychain is on")
+    /// Enter password
+    internal static let missingKeyPasswordAction = T.tr("Localizable", "backup__missing_key_password_action", fallback: "Enter password")
+    /// Your iCloud backup is protected with a password. Enter it to read the backup on this device.
+    internal static let missingKeyPasswordMsg = T.tr("Localizable", "backup__missing_key_password_msg", fallback: "Your iCloud backup is protected with a password. Enter it to read the backup on this device.")
+    /// Enter your backup password
+    internal static let missingKeyPasswordTitle = T.tr("Localizable", "backup__missing_key_password_title", fallback: "Enter your backup password")
+    /// This isn't the password your iCloud backup is protected with.
+    internal static let missingKeyPasswordWrong = T.tr("Localizable", "backup__missing_key_password_wrong", fallback: "This isn't the password your iCloud backup is protected with.")
+    /// The encryption keys of your iCloud backup are missing
+    internal static let missingKeyTitleAll = T.tr("Localizable", "backup__missing_key_title_all", fallback: "The encryption keys of your iCloud backup are missing")
+    /// The encryption key of your iCloud backup is missing
+    internal static let missingKeyTitleSystem = T.tr("Localizable", "backup__missing_key_title_system", fallback: "The encryption key of your iCloud backup is missing")
+    /// Your backup password is needed
+    internal static let missingKeyTitleUser = T.tr("Localizable", "backup__missing_key_title_user", fallback: "Your backup password is needed")
     /// Missing System Key
     internal static let missingSystemKey = T.tr("Localizable", "backup__missing_system_key", fallback: "Missing System Key")
     /// The last iCloud sync has moved all your services to the Trash. You can restore them at any time.
@@ -612,6 +658,8 @@ internal enum T {
     internal static let systemKey = T.tr("Localizable", "backup__system_key", fallback: "System Key")
     /// Provided phrase is too short (min. 3 chars)
     internal static let toShortError = T.tr("Localizable", "backup__to_short_error", fallback: "Provided phrase is too short (min. 3 chars)")
+    /// Some data in your iCloud backup can't be read on this device, so the backup was stopped. Nothing was changed. If you're changing the backup password on another device, wait until it's done and turn the backup on again. If it keeps happening, clear the iCloud backup and start it again with the data on this device.
+    internal static let unreadableRecordsMsg = T.tr("Localizable", "backup__unreadable_records_msg", fallback: "Some data in your iCloud backup can't be read on this device, so the backup was stopped. Nothing was changed. If you're changing the backup password on another device, wait until it's done and turn the backup on again. If it keeps happening, clear the iCloud backup and start it again with the data on this device.")
     /// You'll need a new version of the app to import the contents of this file. You can find the newest version in the App Store
     internal static let updateRequiredToImportTitle = T.tr("Localizable", "backup__update_required_to_import_title", fallback: "You'll need a new version of the app to import the contents of this file. You can find the newest version in the App Store")
     /// You'll need a new version of the app to import the contents of this file. You can find the newest version in the Google Store

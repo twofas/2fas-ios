@@ -132,6 +132,13 @@ final class CloudKit: CloudKitSyncing {
         collectedActions = []
         zoneUpdated = false
         syncTokenHandler.prepare()
+        Log(
+            "CloudKit - starting with zone \(zoneManager.currentZoneID.zoneName). Zone created: "
+            + "\(ConstStorage.zoneInitiated), subscribed: \(ConstStorage.notificationsInitiated), database "
+            + "token: \(ConstStorage.databaseChangeToken != nil), zone token: "
+            + "\(ConstStorage.zoneChangeToken != nil), retries in a row: \(consecutiveRetries)",
+            module: .cloudSync
+        )
         
         creatingCustomZone { [weak self] in
             self?.subscribeToChanges { [weak self] in
@@ -399,6 +406,13 @@ final class CloudKit: CloudKitSyncing {
     /// On `stateQueue`
     private func startModifyingRecords(recordsToSave: [CKRecord]?, recordIDsToDelete: [CKRecord.ID]?) {
         // The last line of defence: `MergeHandler` never asks for a deletion on such a device
+        if SyncAccess.onlyUpdatesServices, recordIDsToDelete?.isEmpty == false {
+            Log(
+                "CloudKit - deletions asked for on a device that never deletes. Dropped",
+                module: .cloudSync,
+                severity: .error
+            )
+        }
         let recordIDsToDelete = SyncAccess.onlyUpdatesServices ? nil : recordIDsToDelete
         Log(
             "CloudKit - modifyRecord \(recordsToSave?.count ?? 0), \(recordIDsToDelete?.count ?? 0)",

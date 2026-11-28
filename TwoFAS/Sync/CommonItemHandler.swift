@@ -93,15 +93,16 @@ final class CommonItemHandler {
     @discardableResult
     func logFirstImport() -> Bool {
         let recordType: RecordType = zoneManager.inOldVault ? .service2 : .service3
-        let sections = logHandler.logFirstImport(
-            entityIDs: commonSectionHandler.getAllSections().map { $0.sectionID },
-            kind: .section
-        )
-        let services = logHandler.logFirstImport(
-            entityIDs: commonServiceHandler.getAllServices().map { $0.secret },
-            kind: recordType
-        )
+        let sectionIDs = commonSectionHandler.getAllSections().map { $0.sectionID }
+        let secrets = commonServiceHandler.getAllServices().map { $0.secret }
+        let sections = logHandler.logFirstImport(entityIDs: sectionIDs, kind: .section)
+        let services = logHandler.logFirstImport(entityIDs: secrets, kind: recordType)
         let info = logHandler.logFirstImport(entityIDs: [Info.id], kind: .info)
+        Log(
+            "CommonItemHandler - first import logged: \(secrets.count) services, \(sectionIDs.count) sections, "
+            + "all logged: \(sections && services && info)",
+            module: .cloudSync
+        )
         return sections && services && info
     }
     

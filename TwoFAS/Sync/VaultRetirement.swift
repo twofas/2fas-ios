@@ -46,7 +46,14 @@ final class VaultRetirement {
     }
 
     func retireOldVaults() {
-        guard !isRunning, ConstStorage.oldVaultsRetirementPending else { return }
+        guard !isRunning, ConstStorage.oldVaultsRetirementPending else {
+            Log(
+                "VaultRetirement: not started – running: \(isRunning), pending: "
+                + "\(ConstStorage.oldVaultsRetirementPending)",
+                module: .cloudSync
+            )
+            return
+        }
         isRunning = true
         Log("VaultRetirement: looking for old vaults", module: .cloudSync)
 
@@ -60,6 +67,7 @@ final class VaultRetirement {
         fetchZones.fetchRecordZonesResultBlock = { [weak self] result in
             switch result {
             case .success:
+                Log("VaultRetirement: old vaults found: \(zoneIDs.map(\.zoneName))", module: .cloudSync)
                 self?.retire(zoneIDs)
             case .failure(let error):
                 self?.finish(error: error)
@@ -106,10 +114,12 @@ final class VaultRetirement {
                 self?.finish(error: error)
                 return
             }
+            Log("VaultRetirement: \(zoneID.zoneName) marked as retired, removing its records", module: .cloudSync)
             self?.removeRecords(of: zoneID) { [weak self] error in
                 if let error {
                     self?.finish(error: error)
                 } else {
+                    Log("VaultRetirement: the records of \(zoneID.zoneName) are removed", module: .cloudSync)
                     self?.retire(remaining)
                 }
             }

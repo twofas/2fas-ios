@@ -52,10 +52,15 @@ final class MergeHandler {
 extension MergeHandler {
     func discardChangesNeverSent() {
         guard onlyUpdatesServices else { return }
+        var discarded = 0
         for (action, entries) in logHandler.listAllActions() {
             for entry in entries where !(action == .modified && Self.isService(entry.kind)) {
                 logHandler.delete(identifiedBy: entry.entityID)
+                discarded += 1
             }
+        }
+        if discarded > 0 {
+            Log("MergeHandler: \(discarded) changes that this device never sends were dropped", module: .cloudSync)
         }
     }
     

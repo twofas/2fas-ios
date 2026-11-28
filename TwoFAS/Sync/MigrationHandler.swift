@@ -85,6 +85,12 @@ extension MigrationHandler: MigrationHandling {
                     continuation.resume(with: result)
                 }
             }
+            Log(
+                "MigrationHandler: vaults found: \(result), remembered as migrated: "
+                + "\(ConstStorage.cloudMigratedToV4), something of the vault cached: "
+                + "\(isVaultKnown?() != false)",
+                module: .cloudSync
+            )
             switch VaultMigrationDecision.decide(found: result) {
             case .useCurrentVault:
                 Log("MigrationHandler: probed value - already migrated", module: .cloudSync)
@@ -138,6 +144,11 @@ extension MigrationHandler: MigrationHandling {
     
     func migrateIfNeeded() -> Bool {
         guard isMigrating else { return false }
+        Log(
+            "MigrationHandler: zone \(zoneManager.currentZoneID.zoneName) is done, sealed records: "
+            + "\(zoneManager.usesSealedRecords)",
+            module: .cloudSync
+        )
         if !zoneManager.usesSealedRecords {
             Log("MigrationHandler: migration from an older Vault", module: .cloudSync)
             zoneManager.setCurrentZoneID(Config.vaultV3)

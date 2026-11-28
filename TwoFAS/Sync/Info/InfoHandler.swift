@@ -19,6 +19,11 @@
 
 import Foundation
 import CloudKit
+#if os(iOS)
+import Common
+#elseif os(watchOS)
+import CommonWatch
+#endif
 
 final class InfoHandler {
     var allowedDevicesUpdated: (([String]) -> Void)?
@@ -72,6 +77,7 @@ final class InfoHandler {
     /// (`prepareForNewVault()`).
     func createNew(encryptionReference: Data) -> CKRecord? {
         let devicesList = allowedList?() ?? []
+        logRecordToSend("new", names: syncEncryptionHandler.encryptionType)
         return InfoRecord.create(
             zoneID: zoneManager.currentZoneID,
             version: Info.version,
@@ -149,6 +155,13 @@ final class InfoHandler {
               let encryptionReference,
               let encryptionType
         else {
+            Log(
+                "InfoHandler - can't recreate the Info record. Metadata: \(metadata != nil), version: "
+                + "\(version != nil), reference: \(encryptionReference != nil), encryption: "
+                + "\(encryptionType != nil)",
+                module: .cloudSync,
+                severity: .error
+            )
             return nil
         }
         let devicesChanged = allowedDevicesChanged?() == true
@@ -165,6 +178,7 @@ final class InfoHandler {
             }
             return modificationDate
         }()
+        logRecordToSend("updated", names: encryptionType)
         return InfoRecord.recreate(
             with: metadata,
             version: version,
@@ -174,6 +188,21 @@ final class InfoHandler {
             encryptionReference: encryptionReference,
             encryptionInfo: syncEncryptionHandler.cloudEncryptionInfo(cached: encryptionInfo),
             modificationDate: date
+        )
+    }
+    
+    /// What the Info record that is about to be sent says about the keys – never the keys themselves. A record
+    /// that names one key while this device seals with the other couldn't be opened by anything.
+    private func logRecordToSend(_ kind: String, names encryption: Info.Encryption) {
+        let info = syncEncryptionHandler.cloudEncryptionInfo(cached: encryptionInfo)
+        Log(
+            "InfoHandler - \(kind) Info record for \(zoneManager.currentZoneID.zoneName): names the key "
+            + "\"\(encryption.rawValue)\", this device seals with "
+            + "\"\(syncEncryptionHandler.encryptionType.rawValue)\", salt: \(info.kdfSalt != nil), "
+            + "key parameters: \(info.kdfParameters != nil), identifier key: "
+            + "\(info.wrappedIdentifierKey != nil)",
+            module: .cloudSync,
+            severity: encryption == syncEncryptionHandler.encryptionType ? .unknown : .error
         )
     }
     

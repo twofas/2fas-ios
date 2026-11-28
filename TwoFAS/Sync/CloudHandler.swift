@@ -388,7 +388,10 @@ final class CloudHandler: CloudHandlerType {
 
     func syncCouldNotStart() {
         Log("Cloud Handler - the sync couldn't start", module: .cloudSync)
-        guard case .disabledNotAvailable = currentState else { return }
+        guard case .disabledNotAvailable = currentState else {
+            Log("Cloud Handler - state \(currentState) kept", module: .cloudSync)
+            return
+        }
         currentState = .disabledNotAvailable(reason: .error(error: nil))
     }
     

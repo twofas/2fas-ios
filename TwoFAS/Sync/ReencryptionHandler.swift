@@ -56,7 +56,11 @@ extension ReencryptionHandler: ReencryptionHandling {
         // Asked for now – or started earlier and not finished (the app was closed between the operations): the
         // cloud has records of both keys then, and everything is sealed and sent again
         shouldReencrypt = isReencryptionPending?() == true || syncEncryptionHandler.isKeyChangeInProgress
-        Log("ReencryptionHandler: will reencrypt: \(shouldReencrypt)", module: .cloudSync)
+        Log(
+            "ReencryptionHandler: will reencrypt: \(shouldReencrypt), a change left unfinished: "
+            + "\(syncEncryptionHandler.isKeyChangeInProgress)",
+            module: .cloudSync
+        )
         return shouldReencrypt
     }
     
@@ -81,9 +85,17 @@ extension ReencryptionHandler: ReencryptionHandling {
             enableWatch: nil,
             encryptionReference: syncEncryptionHandler.encryptionReference
         )
+        let recordCount = listForCreationModification.count
         if let info = infoHandler.recreate() { // updating - should exist
             listForCreationModification.append(info)
+        } else {
+            Log("ReencryptionHandler: no Info record to send with the new key!", module: .cloudSync, severity: .error)
         }
+        Log(
+            "ReencryptionHandler: \(recordCount) records sealed with the key "
+            + "\"\(syncEncryptionHandler.encryptionType.rawValue)\"",
+            module: .cloudSync
+        )
         return (recordIDsToDeleteOnServer: nil, recordsToModifyOnServer: listForCreationModification)
     }
     

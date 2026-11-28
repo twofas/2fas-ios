@@ -48,8 +48,15 @@ extension RequirementCheckHandler: RequirementCheckHandling {
             // The data of a vault that is migrated is read with the keys too – without them nothing would be read
             // and an empty vault would be written in its place. Only the oldest vaults had no encryption to check.
             let checksEncryption = !encryptionPending && (!migrationPending || info.version >= 3)
+            Log(
+                "RequirementCheckHandler - Info version \(info.version), encryption \"\(info.encryption)\", "
+                + "this device: \"\(encryptionHandler.encryptionType.rawValue)\", migrating: \(migrationPending), "
+                + "change of the key pending: \(encryptionPending), checking the keys: \(checksEncryption)",
+                module: .cloudSync
+            )
             if checksEncryption {
                 if info.encryption.isEmpty {
+                    Log("RequirementCheckHandler - the vault names no key, creating the keys", module: .cloudSync)
                     if !firstEncryptionRun() {
                         encryptionError?(.cantCreateEncryptionElements)
                         return true
@@ -57,6 +64,11 @@ extension RequirementCheckHandler: RequirementCheckHandling {
                 } else {
                     if encryptionHandler.encryptionType.rawValue == info.encryption {
                         if !encryptionHandler.hasCompleteEncryptionElements {
+                            Log(
+                                "RequirementCheckHandler - STOP: keys are missing on this device (system "
+                                + "elements: \(encryptionHandler.hasSystemEncryptionElements))",
+                                module: .cloudSync
+                            )
                             if encryptionHandler.encryptionType == .user {
                                 if encryptionHandler.hasSystemEncryptionElements {
                                     encryptionError?(.missingUserKey)
@@ -100,10 +112,17 @@ extension RequirementCheckHandler: RequirementCheckHandling {
             // Not while a vault is migrated: the new vault is empty then too, but the keys are the ones the old
             // vault was read with. Starting it as a clean cloud would switch this device to the system key –
             // the password of the backup would be dropped without a word.
+            Log("RequirementCheckHandler - no Info record fetched or cached: a clean cloud", module: .cloudSync)
             if !firstEncryptionRun() {
                 encryptionError?(.cantCreateEncryptionElements)
                 return true
             }
+        } else {
+            Log(
+                "RequirementCheckHandler - no Info record in what was fetched, nothing to check (Info cached: "
+                + "\(infoHandler.metadata != nil), migrating: \(migrationPending))",
+                module: .cloudSync
+            )
         }
         Log("RequirementCheckHandler - everything is fine. Continuing ...", module: .cloudSync)
         return false
@@ -113,8 +132,11 @@ extension RequirementCheckHandler: RequirementCheckHandling {
     // Set encryption to .system and create the key
     private func firstEncryptionRun() -> Bool {
         switch encryptionHandler.create() {
-        case .success: true
-        case .failure: false
+        case .success:
+            return true
+        case .failure(let error):
+            Log("RequirementCheckHandler - can't create the keys: \(error)", module: .cloudSync, severity: .error)
+            return false
         }
     }
     

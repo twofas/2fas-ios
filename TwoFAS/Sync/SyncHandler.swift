@@ -261,7 +261,10 @@ final class SyncHandler {
                 return
             }
             guard await migrationHandler.checkIfMigrationNeeded() else {
-                guard currentRun == run else { return }
+                guard currentRun == run else {
+                    Log("SyncHandler - the vaults check failed for a sync that was called off", module: .cloudSync)
+                    return
+                }
                 vaultCheckFailed()
                 return
             }
@@ -271,6 +274,12 @@ final class SyncHandler {
             }
             failedVaultChecks = 0
             modificationQueue.clear()
+            Log(
+                "SyncHandler - syncing with \(zoneManager.currentZoneID.zoneName), migrating: "
+                + "\(migrationHandler.isMigrating), Info cached: \(infoHandler.metadata != nil), "
+                + "changes waiting: \(logHandler.countNotApplied())",
+                module: .cloudSync
+            )
             if infoHandler.metadata == nil {
                 // Nothing is known about the vault: only a fetch of everything may say that it's empty. With
                 // tokens left from before, the fetch would bring "nothing new" and an empty cache would be taken
@@ -303,7 +312,11 @@ final class SyncHandler {
         let retry = UUID()
         vaultCheckRetry = retry
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, vaultCheckRetry == retry else { return }
+            guard let self else { return }
+            guard vaultCheckRetry == retry else {
+                Log("SyncHandler - the retry of the check of the vaults was called off", module: .cloudSync)
+                return
+            }
             vaultCheckRetry = nil
             synchronize()
         }
@@ -345,7 +358,12 @@ final class SyncHandler {
             Log("SyncHandler - fetch finished, but no sync is in progress. Ignoring", module: .cloudSync, severity: .error)
             return
         }
-        Log("SyncHandler - method: fetch finished successfuly", module: .cloudSync)
+        Log(
+            "SyncHandler - method: fetch finished successfuly. Records: \(itemHandler.updatedCreated.count), "
+            + "Info among them: \(isInfoRecordFetched), zone: \(zoneManager.currentZoneID.zoneName), "
+            + "migrating: \(migrationHandler.isMigrating)",
+            module: .cloudSync
+        )
         
         if migrationHandler.isMigrating, isFetchedVaultRetired {
             // Another device migrated this vault and retired it while this one was about to do the same. Not a
@@ -471,6 +489,13 @@ final class SyncHandler {
             // The old vault was read – everything it had is set here and then sent to the new one as new items.
             saveCloudDataToLocalDatabase()
             let carriedOver = infoHandler.carriedOver
+            Log(
+                "SyncHandler - the old vault was read, starting the current one. Encryption of the old vault: "
+                + "\(carriedOver.encryptionType?.rawValue ?? "none"), of this device: "
+                + "\(syncEncryptionHandler.encryptionType.rawValue), paired watches: "
+                + "\(carriedOver.allowedDevices.count)",
+                module: .cloudSync
+            )
             resetStack()
             infoHandler.prepareForNewVault(carriedOver)
             willStartSealedVault?()
@@ -489,6 +514,7 @@ final class SyncHandler {
         // Created only by a device that may start a vault
         guard !onlyUpdatesServices else { return true }
         if syncEncryptionHandler.identifierKey != nil { return true }
+        Log("SyncHandler - No identifier key yet, Info cached: \(infoHandler.metadata != nil)", module: .cloudSync)
         guard syncEncryptionHandler.createIdentifierKeyIfNeeded() else {
             Log("SyncHandler - No identifier key for the sealed records", module: .cloudSync, severity: .error)
             return false
@@ -525,7 +551,10 @@ final class SyncHandler {
     }
     
     private func syncCompleted() {
-        guard isSyncing else { return }
+        guard isSyncing else {
+            Log("SyncHandler - sync completed, but no sync is in progress. Ignoring", module: .cloudSync)
+            return
+        }
         Log("SyncHandler - Sync completed, clearing changes for sending", module: .cloudSync)
         isSyncing = false
         
@@ -609,10 +638,26 @@ final class SyncHandler {
     /// it. The oldest vaults named no key – there is nothing to carry over then.
     private var canCarryEncryptionOver: Bool {
         guard let cloudType = infoHandler.encryptionType else { return true }
-        guard cloudType == syncEncryptionHandler.encryptionType else { return false }
+        guard cloudType == syncEncryptionHandler.encryptionType else {
+            Log(
+                "SyncHandler - the vault names the key \"\(cloudType.rawValue)\", this device uses "
+                + "\"\(syncEncryptionHandler.encryptionType.rawValue)\"",
+                module: .cloudSync,
+                severity: .error
+            )
+            return false
+        }
         guard let cloudReference = infoHandler.encryptionReference,
               let ownReference = syncEncryptionHandler.encryptionReference,
-              let opened = syncEncryptionHandler.decrypt(cloudReference) else { return false }
+              let opened = syncEncryptionHandler.decrypt(cloudReference) else {
+            Log(
+                "SyncHandler - the reference of the vault doesn't open with the key of this device (reference "
+                + "cached: \(infoHandler.encryptionReference != nil))",
+                module: .cloudSync,
+                severity: .error
+            )
+            return false
+        }
         return opened == syncEncryptionHandler.decrypt(ownReference)
     }
     

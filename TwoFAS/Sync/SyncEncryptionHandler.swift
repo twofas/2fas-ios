@@ -115,6 +115,18 @@ final class SyncEncryptionHandler {
         
         cachedEncryptionReference = encrypt(reference)
         cachedPreviousRecordKey = localKeychain[data: previousRecordKeyKey].map { SymmetricKey(data: $0) }
+        logState("initialized")
+    }
+    
+    /// Which keys this device has and uses – never the keys themselves
+    private func logState(_ event: String) {
+        Log(
+            "SyncEncryptionHandler: \(event). Uses: \"\(cachedUsedKey.rawValue)\", salt: \(cachedSalt != nil), "
+            + "system key: \(cachedSystemKey != nil) (local stand-in: \(usesLocalSystemKey)), key of the "
+            + "password: \(cachedUserKey != nil), change of the key in progress: "
+            + "\(cachedPreviousRecordKey != nil)",
+            module: .cloudSync
+        )
     }
     
     // MARK: - A change of the key in progress
@@ -130,7 +142,15 @@ final class SyncEncryptionHandler {
     /// Called right before the key is replaced (`setUserKey(_:)`, `setSystemKey()`)
     func beginKeyChange() {
         // A change on top of one that wasn't finished: the oldest key stays – it's the one the cloud names
-        guard cachedPreviousRecordKey == nil, let currentKey else { return }
+        guard cachedPreviousRecordKey == nil, let currentKey else {
+            Log(
+                "SyncEncryptionHandler: a change of the key begins – the previous key isn't saved again "
+                + "(one is kept already: \(cachedPreviousRecordKey != nil))",
+                module: .cloudSync
+            )
+            return
+        }
+        Log("SyncEncryptionHandler: a change of the key begins, the previous key is kept", module: .cloudSync)
         localKeychain[data: previousRecordKeyKey] = currentKey.withUnsafeBytes { Data($0) }
         cachedPreviousRecordKey = currentKey
     }
@@ -138,6 +158,9 @@ final class SyncEncryptionHandler {
     /// Every record and the Info record are sealed with the current key – or the change was given up with the
     /// backup (turned off, erased)
     func finishKeyChange() {
+        if cachedPreviousRecordKey != nil {
+            Log("SyncEncryptionHandler: the change of the key is over, the previous key is dropped", module: .cloudSync)
+        }
         localKeychain[data: previousRecordKeyKey] = nil
         cachedPreviousRecordKey = nil
     }
@@ -174,6 +197,7 @@ final class SyncEncryptionHandler {
         setUsedKey(.system)
         
         cachedEncryptionReference = encrypt(reference)
+        logState("keys made sure of for a clean cloud")
         
         return .success(())
     }
@@ -312,6 +336,12 @@ final class SyncEncryptionHandler {
             Log("SyncEncryptionHandler: The password doesn't open the cloud", module: .cloudSync)
             return false
         }
+        Log(
+            "SyncEncryptionHandler: the password opens the cloud. Salt of this device: "
+            + "\(cachedSalt.map { Data($0.prefix(Self.saltByteCount)) } == recovered.salt), system key here: "
+            + "\(cachedSystemKey != nil)",
+            module: .cloudSync
+        )
         if cachedSystemKey == nil {
             // The real system key isn't here (the iCloud Keychain is off, or it didn't deliver it yet). A
             // stand-in that stays on this device seals the user's key; a new key put into the iCloud Keychain
@@ -695,6 +725,7 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
         cachedUsedKey = .user
         
         cachedEncryptionReference = encrypt(reference)
+        logState("the key of a password was set")
         keyDidChange?()
     }
     
@@ -709,6 +740,7 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
         cachedUsedKey = .system
         
         cachedEncryptionReference = encrypt(reference)
+        logState("switched to the system key")
         keyDidChange?()
     }
     
@@ -810,6 +842,7 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
     }
     
     func purge() {
+        Log("SyncEncryptionHandler: purging the key of the password", module: .cloudSync)
         // The backup is given up, and with it a change of the key that wasn't finished
         finishKeyChange()
         saveUserKey(nil)

@@ -439,7 +439,10 @@ final class ModuleInteractorFactory {
     }
     
     func backupSetPasswordModuleInteractor() -> BackupSetPasswordModalInteracting {
-        BackupSetPasswordModalInteractor(syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor())
+        BackupSetPasswordModalInteractor(
+            syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor(),
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "BackupSetPassword")
+        )
     }
     
     func backupManageEncryptionModuleInteractor() -> BackupManageEncryptionModuleInteracting {

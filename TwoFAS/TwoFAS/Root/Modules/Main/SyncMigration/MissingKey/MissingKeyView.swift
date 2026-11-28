@@ -96,7 +96,7 @@ struct MissingKeyView: View {
                 )
 
                 TFInstructionCard(
-                    icon: .link,
+                    icon: .delete,
                     title: T.Backup.missingKeyClearTitle,
                     description: T.Backup.missingKeyClearMsg,
                     secondaryButton: TFInstructionCardButton(title: T.Backup.missingKeyClearAction) {

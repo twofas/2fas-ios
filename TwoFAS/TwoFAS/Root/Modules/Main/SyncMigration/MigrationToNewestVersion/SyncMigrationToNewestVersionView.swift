@@ -33,11 +33,7 @@ struct SyncMigrationToNewestVersionView: View {
                 description: T.Backup.migrationDescription,
                 buttons: {
             if presenter.isMigrating {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .scaleEffect(1.5)
-                    .tint(.accentsBrand)
-                    .padding(.vertical, .XL)
+                TFLoadingView(title: T.Backup.syncStatusProgress)
                 if presenter.canLeaveWhileMigrating {
                     TFButton(T.Commons.close, variant: .bordered, size: .large) {
                         presenter.close()

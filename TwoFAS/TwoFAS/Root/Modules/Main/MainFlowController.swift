@@ -54,6 +54,43 @@ protocol MainFlowControlling: AnyObject {
     func toMissingKey(_ error: CloudState.NotAvailableReason.EncryptionError) -> Bool
 }
 
+enum SyncAlerts {
+    static func cloudEncryptedBySystemError() -> UIAlertController {
+        message(title: T.Backup.cloudErrorTitle, message: T.Backup.cloudErrorMissingSystemKeyContent)
+    }
+    
+    static func cloudEncryptedBySystemSwitch(switchKey: @escaping () -> Void) -> UIAlertController {
+        let alertController = UIAlertController(
+            title: T.Backup.cloudErrorTitle,
+            message: T.Backup.cloudErrorMismatchKeyContent,
+            preferredStyle: .alert
+        )
+        alertController.addAction(UIAlertAction(title: T.Backup.cloudSwitchSystemKey, style: .default) { _ in
+            switchKey()
+        })
+        alertController.addAction(UIAlertAction(title: T.Backup.cloudTurnBackupOff, style: .default))
+        return alertController
+    }
+    
+    static func newerVersionOfCloud() -> UIAlertController {
+        message(title: T.NewVersion.newVersionTitle, message: T.Backup.cloudErrorNewVersionContent)
+    }
+    
+    static func cantCreateEncryptionElements() -> UIAlertController {
+        message(title: T.Commons.error, message: T.Backup.cantCreateKeysMsg)
+    }
+    
+    static func unreadableRecords() -> UIAlertController {
+        message(title: T.Backup.cloudErrorTitle, message: T.Backup.unreadableRecordsMsg)
+    }
+    
+    private static func message(title: String, message: String) -> UIAlertController {
+        let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alertController.addAction(UIAlertAction(title: T.Commons.ok, style: .default))
+        return alertController
+    }
+}
+
 final class MainFlowController: FlowController {
     private var authRequestsFlowController: AuthRequestsFlowControllerChild?
     
@@ -160,13 +197,7 @@ extension MainFlowController: MainFlowControlling {
     }
     
     func toiCloudIsEncryptedBySystemError() {
-        let alertTitle = T.Backup.cloudErrorTitle
-        let alertMessage = T.Backup.cloudErrorMissingSystemKeyContent
-        
-        let alertController = UIAlertController(title: alertTitle, message: alertMessage, preferredStyle: .alert)
-        let okButton = UIAlertAction(title: T.Commons.ok, style: .default)
-        
-        alertController.addAction(okButton)
+        let alertController = SyncAlerts.cloudEncryptedBySystemError()
         guard canPresentSyncScreen(orRetry: { [weak self] in self?.toiCloudIsEncryptedBySystemError() })
         else { return }
         
@@ -174,17 +205,7 @@ extension MainFlowController: MainFlowControlling {
     }
     
     func toiCloudIsEncryptedBySystemSwitch(switchKey: @escaping () -> Void) {
-        let alertTitle = T.Backup.cloudErrorTitle
-        let alertMessage = T.Backup.cloudErrorMismatchKeyContent
-        
-        let alertController = UIAlertController(title: alertTitle, message: alertMessage, preferredStyle: .alert)
-        let switchButton = UIAlertAction(title: T.Backup.cloudSwitchSystemKey, style: .default) { _ in
-            switchKey()
-        }
-        let offButton = UIAlertAction(title: T.Backup.cloudTurnBackupOff, style: .default)
-        
-        alertController.addAction(switchButton)
-        alertController.addAction(offButton)
+        let alertController = SyncAlerts.cloudEncryptedBySystemSwitch(switchKey: switchKey)
         guard canPresentSyncScreen(orRetry: { [weak self] in
             self?.toiCloudIsEncryptedBySystemSwitch(switchKey: switchKey)
         }) else { return }
@@ -193,13 +214,7 @@ extension MainFlowController: MainFlowControlling {
     }
     
     func toNeverVersionOfiCloud() {
-        let alertTitle = T.NewVersion.newVersionTitle
-        let alertMessage = T.Backup.cloudErrorNewVersionContent
-        
-        let alertController = UIAlertController(title: alertTitle, message: alertMessage, preferredStyle: .alert)
-        let okButton = UIAlertAction(title: T.Commons.ok, style: .default)
-        
-        alertController.addAction(okButton)
+        let alertController = SyncAlerts.newerVersionOfCloud()
         guard canPresentSyncScreen(orRetry: { [weak self] in self?.toNeverVersionOfiCloud() }) else { return }
         
         viewController.present(alertController, animated: true, completion: nil)
@@ -235,13 +250,7 @@ extension MainFlowController: MainFlowControlling {
 
     @discardableResult
     func toCantCreateEncryptionElements() -> Bool {
-        let alertTitle = T.Commons.error
-        let alertMessage = T.Backup.cantCreateKeysMsg
-        
-        let alertController = UIAlertController(title: alertTitle, message: alertMessage, preferredStyle: .alert)
-        let okButton = UIAlertAction(title: T.Commons.ok, style: .default)
-        
-        alertController.addAction(okButton)
+        let alertController = SyncAlerts.cantCreateEncryptionElements()
         guard viewController.presentedViewController == nil else { return false }
         
         viewController.present(alertController, animated: true, completion: nil)
@@ -250,12 +259,7 @@ extension MainFlowController: MainFlowControlling {
 
     @discardableResult
     func toUnreadableRecords() -> Bool {
-        let alertController = UIAlertController(
-            title: T.Backup.cloudErrorTitle,
-            message: T.Backup.unreadableRecordsMsg,
-            preferredStyle: .alert
-        )
-        alertController.addAction(UIAlertAction(title: T.Commons.ok, style: .default))
+        let alertController = SyncAlerts.unreadableRecords()
         guard viewController.presentedViewController == nil else { return false }
         
         viewController.present(alertController, animated: true, completion: nil)

@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 90;
+	objectVersion = 110;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -7002,7 +7002,7 @@
 				C2C0A9862DA33A72000A1772 /* XCRemoteSwiftPackageReference "EFQRCode" */,
 				C2EC5C93308AB66E00079E78 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
-			preferredProjectObjectVersion = 90;
+			preferredProjectObjectVersion = 110;
 			productRefGroup = C23666741FB2644900989ACA /* Products */;
 			projectDirPath = "";
 			projectRoot = "";

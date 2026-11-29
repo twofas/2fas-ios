@@ -47,6 +47,11 @@ extension MainRepositoryImpl {
     
     func codeTypeFromStoredURL() -> CodeType? {
         guard let url = storedURL else { return nil }
+        #if DEBUG
+        if let extensionID = Code.e2ePairExtensionID(from: url) {
+            return .twoFASWebExtension(extensionID: extensionID)
+        }
+        #endif
         return Code.parse(with: url.absoluteString)
     }
     

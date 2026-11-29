@@ -18,6 +18,9 @@
 //
 
 import Foundation
+#if DEBUG
+import Common
+#endif
 
 public extension Code {
     // ex. twofas_c://2e7849e8-f58b-405a-988b-536567ac5c1b
@@ -31,3 +34,23 @@ public extension Code {
         return String(last)
     }
 }
+
+#if DEBUG
+public extension Code {
+    // ex. twofasauth://e2e-pair?qr=twofas_c%3A%2F%2F2e7849e8-f58b-405a-988b-536567ac5c1b
+    static func isE2EPairLink(_ url: URL) -> Bool {
+        url.scheme == Config.twofasAuthNewScheme && url.host == "e2e-pair"
+    }
+
+    static func e2ePairExtensionID(from url: URL) -> ExtensionID? {
+        guard isE2EPairLink(url),
+              let qr = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "qr" })?
+                .value,
+              case .twoFASWebExtension(let extensionID) = Code.parse(with: qr)
+        else { return nil }
+        return extensionID
+    }
+}
+#endif

@@ -27,4 +27,7 @@ enum TokensLinkAction {
     case incorrectCode
     case shouldRename(currentName: String, secret: Secret)
     case serviceWasCreaded(serviceData: ServiceData)
+    #if DEBUG
+    case twoFASWebExtensionPairing(extensionID: ExtensionID, wasUserAskedAboutPush: Bool)
+    #endif
 }

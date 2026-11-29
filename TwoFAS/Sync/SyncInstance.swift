@@ -240,6 +240,14 @@ public enum SyncInstance {
         }
     }
     
+    public static var backupEncryption: CloudEncryptionType? {
+        switch cloudEncryption?().type {
+        case .system: .system
+        case .user: .user
+        case nil: nil
+        }
+    }
+
     public static var usesLocalSystemKey: Bool {
         syncEncryptionHandler.usesLocalSystemKey
     }

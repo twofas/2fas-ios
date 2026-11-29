@@ -36,6 +36,7 @@ public protocol CloudBackupStateInteracting: AnyObject {
     var isCloudBackupSyncing: Bool { get }
     var isCloudBackupSynced: Bool { get }
     var encryptionTypeIsUser: Bool { get }
+    var backupEncryption: CloudEncryptionType? { get }
     
     func toggleBackup()
     
@@ -105,6 +106,7 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
     var isCloudBackupSynced: Bool { mainRepository.isCloudBackupSynced }
     var isCloudBackupSyncing: Bool { mainRepository.isCloudBackupSyncing }
     var encryptionTypeIsUser: Bool { mainRepository.cloudCurrentEncryption == .user }
+    var backupEncryption: CloudEncryptionType? { mainRepository.cloudBackupEncryption }
     
     var successSyncDate: Date? {
         mainRepository.successSyncDate

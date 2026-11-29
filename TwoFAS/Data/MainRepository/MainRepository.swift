@@ -179,6 +179,7 @@ protocol MainRepository: AnyObject {
     var cloudShowNeverVersionOfiCloud: (() -> Void)? { get set }
     var cloudShowMissingSystemKey: (() -> Void)? { get set }
     var cloudCurrentEncryption: CloudEncryptionType? { get }
+    var cloudBackupEncryption: CloudEncryptionType? { get }
     func cloudChangePassword(_ password: String)
     func cloudSetMissingUserPassword(_ password: String)
     func cloudRecoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)

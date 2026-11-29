@@ -179,6 +179,10 @@ extension MainRepositoryImpl {
     var cloudCurrentEncryption: CloudEncryptionType? {
         syncMigration.currentEncryption
     }
+
+    var cloudBackupEncryption: CloudEncryptionType? {
+        SyncInstance.backupEncryption
+    }
     
     func cloudVerifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void) {
         syncMigration.verifyUserPassword(password, completion: completion)

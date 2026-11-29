@@ -402,6 +402,8 @@ internal enum T {
     internal static let driveTitle = T.tr("Localizable", "backup__drive_title", fallback: "Google Drive sync")
     /// This file is encrypted. We support only unencrypted files
     internal static let encryptedFilesNotSupported = T.tr("Localizable", "backup__encrypted_files_not_supported", fallback: "This file is encrypted. We support only unencrypted files")
+    /// Encryption:
+    internal static let encryption = T.tr("Localizable", "backup__encryption", fallback: "Encryption:")
     /// Change password
     internal static let encryptionChangePassword = T.tr("Localizable", "backup__encryption_change_password", fallback: "Change password")
     /// Change encryption type
@@ -410,10 +412,14 @@ internal enum T {
     internal static let encryptionEnterPassword = T.tr("Localizable", "backup__encryption_enter_password", fallback: "Enter password")
     /// Select System or Custom password
     internal static let encryptionMethodFooter = T.tr("Localizable", "backup__encryption_method_footer", fallback: "Select System or Custom password")
+    /// password
+    internal static let encryptionPassword = T.tr("Localizable", "backup__encryption_password", fallback: "password")
     /// This password is used to encrypt your data. If you lose it, you won't be able to recover data from the iCloud backup.
     internal static let encryptionPasswordDescription = T.tr("Localizable", "backup__encryption_password_description", fallback: "This password is used to encrypt your data. If you lose it, you won't be able to recover data from the iCloud backup.")
     /// Select encryption type
     internal static let encryptionSelect = T.tr("Localizable", "backup__encryption_select", fallback: "Select encryption type")
+    /// system key
+    internal static let encryptionSystemKey = T.tr("Localizable", "backup__encryption_system_key", fallback: "system key")
     /// Encryption
     internal static let encryptionTitle = T.tr("Localizable", "backup__encryption_title", fallback: "Encryption")
     /// Encryption type

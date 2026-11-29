@@ -37,6 +37,7 @@ protocol BackupMenuModuleInteracting: AnyObject {
     var reload: Callback? { get set }
     var iCloudState: CloudState { get }
     var encryptionTypeIsUser: Bool { get }
+    var backupEncryption: CloudEncryptionType? { get }
     
     func toggleBackup()
     
@@ -100,6 +101,10 @@ extension BackupMenuModuleInteractor: BackupMenuModuleInteracting {
     
     var encryptionTypeIsUser: Bool {
         cloudBackup.encryptionTypeIsUser
+    }
+
+    var backupEncryption: CloudEncryptionType? {
+        cloudBackup.backupEncryption
     }
     
     var isBackupOn: Bool {

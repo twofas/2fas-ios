@@ -881,3 +881,70 @@ private extension SyncEncryptionHandler {
         return decrypted
     }
 }
+
+public struct ExchangeKDFParameters: Codable, Equatable {
+    public static let argon2id = "argon2id"
+    public static let argon2Version13 = 0x13
+
+    public var algorithm: String
+    public var version: Int
+    public var iterations: Int
+    public var memoryKiB: Int
+    public var parallelism: Int
+    public var keyLength: Int
+
+    public static let current = ExchangeKDFParameters(
+        algorithm: argon2id,
+        version: argon2Version13,
+        iterations: 3,
+        memoryKiB: 64 * 1024,
+        parallelism: 4,
+        keyLength: 32
+    )
+
+    public var isSupported: Bool {
+        algorithm == Self.argon2id
+            && version == Self.argon2Version13
+            && (1...64).contains(iterations)
+            && (8 * 1024...1024 * 1024).contains(memoryKiB)
+            && (1...16).contains(parallelism)
+            && keyLength == 32
+    }
+
+    public init(algorithm: String, version: Int, iterations: Int, memoryKiB: Int, parallelism: Int, keyLength: Int) {
+        self.algorithm = algorithm
+        self.version = version
+        self.iterations = iterations
+        self.memoryKiB = memoryKiB
+        self.parallelism = parallelism
+        self.keyLength = keyLength
+    }
+}
+
+public enum ExchangeFileKeyDerivation {
+    public static let saltLength = 16
+
+    public static func deriveKey(for password: String, parameters: ExchangeKDFParameters, salt: Data) -> SymmetricKey? {
+        guard parameters.isSupported else {
+            Log("ExchangeFileKeyDerivation: Unsupported key derivation parameters", module: .protection, severity: .error)
+            return nil
+        }
+        let passwordData = Data(password.decomposedStringWithCompatibilityMapping.utf8)
+        do {
+            let (rawHash, _) = try Argon2.hash(
+                iterations: UInt32(parameters.iterations),
+                memoryInKiB: UInt32(parameters.memoryKiB),
+                threads: UInt32(parameters.parallelism),
+                password: passwordData,
+                salt: salt,
+                desiredLength: parameters.keyLength,
+                variant: .id,
+                version: .v13
+            )
+            return SymmetricKey(data: rawHash)
+        } catch {
+            Log("ExchangeFileKeyDerivation: Can't create key, error: \(error)", module: .protection, severity: .error)
+        }
+        return nil
+    }
+}

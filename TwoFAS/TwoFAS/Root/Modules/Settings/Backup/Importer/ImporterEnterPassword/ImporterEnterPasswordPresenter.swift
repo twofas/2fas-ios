@@ -24,9 +24,10 @@ import Data
 final class ImporterEnterPasswordPresenter {
     var password: String = ""
     var errorMessage: String?
+    private(set) var isDecrypting = false
 
     var isDecryptEnabled: Bool {
-        password.count >= ExportFileRules.minLength && errorMessage == nil
+        password.count >= ExportFileRules.minLength && errorMessage == nil && !isDecrypting
     }
 
     private let flowController: ImporterEnterPasswordFlowControlling
@@ -44,14 +45,20 @@ final class ImporterEnterPasswordPresenter {
     }
 
     func handlePreimport() {
+        guard !isDecrypting else { return }
         guard isDecryptEnabled else {
             flowController.toFileError(error: .cantReadFile(reason: nil))
             return
         }
-        switch interactor.openFile(with: password) {
-        case .success(let data): parseData(data, externalImportService: externalImportService)
-        case .cantReadFile: flowController.toFileError(error: .cantReadFile(reason: nil))
-        case .wrongPassword: flowController.toWrongPassword()
+        isDecrypting = true
+        interactor.openFile(with: password) { [weak self] result in
+            guard let self else { return }
+            isDecrypting = false
+            switch result {
+            case .success(let data): parseData(data, externalImportService: externalImportService)
+            case .cantReadFile: flowController.toFileError(error: .cantReadFile(reason: nil))
+            case .wrongPassword: flowController.toWrongPassword()
+            }
         }
     }
 

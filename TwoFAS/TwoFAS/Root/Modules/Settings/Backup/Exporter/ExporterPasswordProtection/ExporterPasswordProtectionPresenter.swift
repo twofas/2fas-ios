@@ -27,9 +27,11 @@ final class ExporterPasswordProtectionPresenter {
     var password1Error: String?
     var password2Error: String?
     var showsBackButton: Bool = true
+    private(set) var isExporting = false
 
     var isExportEnabled: Bool {
-        password1.count >= ExportFileRules.minLength &&
+        !isExporting &&
+            password1.count >= ExportFileRules.minLength &&
             password2.count >= ExportFileRules.minLength &&
             password1 == password2 &&
             password1Error == nil &&
@@ -53,7 +55,9 @@ final class ExporterPasswordProtectionPresenter {
         if interactor.isPINSet {
             flowController.toPINKeyboard(with: password)
         } else {
+            isExporting = true
             interactor.export(with: password) { [weak self] url in
+                self?.isExporting = false
                 if let url {
                     self?.flowController.toExport(with: url)
                 } else {

@@ -99,7 +99,7 @@ final class ImporterPreimportSummaryPresenter {
     func handleImport() {
         isImporting = true
         let resultCount = interactor.importFromFile()
-        flowController.toImportSummary(count: resultCount)
+        flowController.toImportSummary(count: resultCount, isBackupFile: isBackupFile)
     }
 
     func handleCancel() {

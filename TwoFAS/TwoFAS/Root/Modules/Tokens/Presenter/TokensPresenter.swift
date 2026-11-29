@@ -165,6 +165,14 @@ extension TokensPresenter {
         case .serviceWasCreaded(let serviceData):
             reloadData()
             flowController.toServiceWasCreated(serviceData)
+        #if DEBUG
+        case .twoFASWebExtensionPairing(let extensionID, let wasUserAskedAboutPush):
+            if wasUserAskedAboutPush {
+                flowController.toTwoFASWebExtensionPairing(for: extensionID)
+            } else {
+                flowController.toPushPermissions(for: extensionID)
+            }
+        #endif
         }
     }
     

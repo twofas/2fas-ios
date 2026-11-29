@@ -49,6 +49,10 @@ protocol TokensPlainFlowControlling: AnyObject {
     func toDuplicatedCode(forceAdd: @escaping Callback, cancel: @escaping Callback)
     func toShowShouldAddCode(with descriptionText: String?)
     func toShouldRenameService(currentName: String, secret: String)
+    #if DEBUG
+    func toTwoFASWebExtensionPairing(for extensionID: ExtensionID)
+    func toPushPermissions(for extensionID: ExtensionID)
+    #endif
     // MARK: News
     func toNotifications()
     // MARK: Import
@@ -101,6 +105,19 @@ final class TokensPlainFlowController: FlowController {
             presentationHost.present(alert, animated: true)
         }
     }
+    
+    #if DEBUG
+    private func presentAfterDismissingAddingService(_ present: @escaping Callback) {
+        guard let presentationHost else { return }
+        
+        if AddingServiceFlowController.isPresented(on: presentationHost),
+           let presentedViewController = presentationHost.presentedViewController {
+            presentedViewController.dismiss(animated: true, completion: present)
+        } else {
+            present()
+        }
+    }
+    #endif
 }
 
 extension TokensPlainFlowController: TokensPlainFlowControlling {
@@ -249,6 +266,20 @@ extension TokensPlainFlowController: TokensPlainFlowControlling {
 
         presentAlertOnMainSplitViewController(alert)
     }
+    
+    #if DEBUG
+    func toTwoFASWebExtensionPairing(for extensionID: ExtensionID) {
+        presentAfterDismissingAddingService { [weak self] in
+            self?.showWebPairing(for: extensionID)
+        }
+    }
+    
+    func toPushPermissions(for extensionID: ExtensionID) {
+        presentAfterDismissingAddingService { [weak self] in
+            self?.showPushPermission(for: extensionID)
+        }
+    }
+    #endif
     
     func toShouldRenameService(currentName: String, secret: String) {
         guard let presentationHost, presentationHost.presentedViewController == nil else { return }

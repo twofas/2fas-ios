@@ -42,6 +42,13 @@ extension MigrationPayload.OtpParameters {
         }
     }
     
+    var hasUnrecognizedValue: Bool {
+        if case .UNRECOGNIZED = algorithm { return true }
+        if case .UNRECOGNIZED = type { return true }
+        if case .UNRECOGNIZED = digits { return true }
+        return false
+    }
+
     var digitsValue: Digits? {
         switch digits {
         case .UNRECOGNIZED, .unspecified: return nil

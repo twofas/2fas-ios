@@ -77,18 +77,19 @@ final class CodeParser {
             return path
         }()
         
-        guard Digits.verifyIfPresent(digits),
-              Period.verifyIfPresent(period),
-              Algorithm.verifyIfPresent(algorithm) else { return nil }
-        
+        guard let parsedDigits = Digits.createIfSupported(digits),
+              let parsedPeriod = Period.createIfSupported(period),
+              let parsedAlgorithm = Algorithm.createIfSupported(algorithm),
+              let parsedTokenType = TokenType.createIfSupported(tokenType) else { return nil }
+
         return Code(
             issuer: issuer?.value.replacingOccurrences(of: "+", with: " "),
             label: label,
             secret: secret,
-            period: Period.create(period),
-            digits: Digits.create(digits),
-            algorithm: Algorithm.create(algorithm),
-            tokenType: TokenType.create(tokenType),
+            period: parsedPeriod,
+            digits: parsedDigits,
+            algorithm: parsedAlgorithm,
+            tokenType: parsedTokenType,
             counter: counter,
             otpAuth: otpAuth
         )

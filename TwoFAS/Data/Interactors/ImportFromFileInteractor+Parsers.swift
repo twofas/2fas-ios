@@ -152,8 +152,13 @@ extension ImportFromFileInteractor {
                 }()
                 
                 let secret = item.secret.sanitazeSecret()
-                guard secret.isValidSecret() else { return nil }
-                
+                guard secret.isValidSecret(),
+                      let period = Period.createIfSupported(item.otp.period),
+                      let digits = Digits.createIfSupported(item.otp.digits),
+                      let algorithm = Algorithm.createIfSupported(item.otp.algorithm),
+                      let tokenType = TokenType.createIfSupported(item.otp.tokenType)
+                else { return nil }
+
                 return ServiceData(
                     name: item.name.sanitazeName(),
                     secret: secret,
@@ -162,18 +167,18 @@ extension ImportFromFileInteractor {
                     rawIssuer: item.otp.issuer,
                     modifiedAt: modificationDate,
                     createdAt: modificationDate,
-                    tokenPeriod: Period.create(item.otp.period),
-                    tokenLength: Digits.create(item.otp.digits),
+                    tokenPeriod: period,
+                    tokenLength: digits,
                     badgeColor: badgeColor,
                     iconType: iconType,
                     iconTypeID: iconTypeID,
                     labelColor: labelColor,
                     labelTitle: labelTitle,
-                    algorithm: Algorithm.create(item.otp.algorithm),
+                    algorithm: algorithm,
                     isTrashed: false,
                     trashingDate: nil,
                     counter: item.otp.counter,
-                    tokenType: TokenType.create(item.otp.tokenType),
+                    tokenType: tokenType,
                     source: .link,
                     otpAuth: nil,
                     order: item.order.position,
@@ -237,11 +242,14 @@ extension ImportFromFileInteractor {
                     return secID
                 }()
                 
-                let tokenType = TokenType.create(item.otp.tokenType)
-                
                 let secret = item.secret.sanitazeSecret()
-                guard secret.isValidSecret() else { return nil }
-                
+                guard secret.isValidSecret(),
+                      let period = Period.createIfSupported(item.otp.period),
+                      let digits = Digits.createIfSupported(item.otp.digits),
+                      let algorithm = Algorithm.createIfSupported(item.otp.algorithm),
+                      let tokenType = TokenType.createIfSupported(item.otp.tokenType)
+                else { return nil }
+
                 return ServiceData(
                     name: item.name.sanitazeName(),
                     secret: secret,
@@ -250,14 +258,14 @@ extension ImportFromFileInteractor {
                     rawIssuer: item.otp.issuer,
                     modifiedAt: modificationDate,
                     createdAt: modificationDate,
-                    tokenPeriod: Period.create(item.otp.period),
-                    tokenLength: Digits.create(item.otp.digits),
+                    tokenPeriod: period,
+                    tokenLength: digits,
                     badgeColor: badgeColor,
                     iconType: iconType,
                     iconTypeID: iconTypeID,
                     labelColor: labelColor,
                     labelTitle: labelTitle,
-                    algorithm: Algorithm.create(item.otp.algorithm),
+                    algorithm: algorithm,
                     isTrashed: false,
                     trashingDate: nil,
                     counter: item.otp.counter,
@@ -353,13 +361,13 @@ extension ImportFromFileInteractor {
             .compactMap { acc in
                 guard let digits = Digits(rawValue: acc.digits),
                       let period = Period(rawValue: acc.timeStep),
+                      let algo = Algorithm(rawValue: acc.algorithm.uppercased()),
                       acc.secret.isValidSecret()
                 else { return nil }
-                
+
                 let secret = acc.secret.sanitazeSecret()
                 guard secret.isValidSecret() else { return nil }
-                let algo = Algorithm(rawValue: acc.algorithm.uppercased())
-                
+
                 let serviceDef = serviceDefinitionInteractor.findService(using: acc.issuerName)
                 let iconTypeID = serviceDef?.iconTypeID
                 let iconType: IconType = {
@@ -383,7 +391,7 @@ extension ImportFromFileInteractor {
                     iconTypeID: iconTypeID ?? .default,
                     labelColor: .random,
                     labelTitle: acc.userName.twoLetters,
-                    algorithm: algo ?? .defaultValue,
+                    algorithm: algo,
                     isTrashed: false,
                     trashingDate: nil,
                     counter: 0,
@@ -483,25 +491,14 @@ extension ImportFromFileInteractor {
                 let issuer = acc.issuer
                 let additionalInfo = acc.label?.sanitizeInfo()
                 
-                guard let digits: Digits = {
-                    if let digits = acc.digits {
-                        return Digits(rawValue: digits)
-                    }
-                    return .defaultValue
-                }() else { return nil }
-                
-                let kind = TokenType.create(acc.type?.uppercased())
-                
-                guard let algo: Algorithm = {
-                    if let algo = acc.algorithm?.uppercased() {
-                        return Algorithm(rawValue: algo)
-                    }
-                    return .defaultValue
-                }() else { return nil }
-                
+                guard let digits = Digits.createIfSupported(acc.digits),
+                      let kind = TokenType.createIfSupported(acc.type),
+                      let algo = Algorithm.createIfSupported(acc.algorithm),
+                      let period = Period.createIfSupported(acc.period)
+                else { return nil }
+
                 let counter = acc.counter ?? 0
-                let period = Period.create(acc.period)
-                
+
                 let name: String = {
                     if let name = issuer?.sanitazeName()
                         .replacingOccurrences(of: "+", with: " "), !name.isEmpty {

@@ -20,6 +20,7 @@
 import Foundation
 import Common
 import Protection
+import Sync
 
 extension ImportFromFileInteractor {
     // MARK: 2FAS Parsing
@@ -38,18 +39,49 @@ extension ImportFromFileInteractor {
         return .unencrypted
     }
     
-    func decryptTwoFAS(_ data: ExchangeDataFormat, password: String) -> ImportFromFileTwoFASDecrypt {
+    func decryptTwoFAS(
+        _ data: ExchangeDataFormat,
+        password: String,
+        completion: @escaping (ImportFromFileTwoFASDecrypt) -> Void
+    ) {
         Log("ImportFromFileInteractor - decryptTwoFAS", module: .interactor)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = self.decryptTwoFASSync(data, password: password)
+            DispatchQueue.main.async {
+                completion(result)
+            }
+        }
+    }
+    
+    private func decryptTwoFASSync(_ data: ExchangeDataFormat, password: String) -> ImportFromFileTwoFASDecrypt {
         let decryption = ExchangeFileEncryption()
         guard let reference = data.reference, let servicesEncrypted = data.servicesEncrypted else {
             Log("ImportFromFileInteractor - decryptTwoFAS - cantReadFile", module: .interactor)
             return .cantReadFile
         }
-        guard let decyptedData = decryption.decrypt(
-            password: password,
-            encodedData: servicesEncrypted,
-            encodedReference: reference
-        ) else {
+        let decryptedData: Data?
+        if let kdf = data.kdf {
+            guard kdf.isSupported else {
+                Log("ImportFromFileInteractor - decryptTwoFAS - unsupported kdf", module: .interactor)
+                return .cantReadFile
+            }
+            decryptedData = decryption.decrypt(
+                encodedData: servicesEncrypted,
+                encodedReference: reference
+            ) { salt in
+                ExchangeFileKeyDerivation.deriveKey(for: password, parameters: kdf, salt: salt)
+            }
+        } else if data.schemaVersion <= ExchangeConsts.schemaVersionV4 {
+            decryptedData = decryption.decrypt(
+                password: password,
+                encodedData: servicesEncrypted,
+                encodedReference: reference
+            )
+        } else {
+            Log("ImportFromFileInteractor - decryptTwoFAS - missing kdf", module: .interactor)
+            return .cantReadFile
+        }
+        guard let decyptedData = decryptedData else {
             Log("ImportFromFileInteractor - decryptTwoFAS - wrongPassword", module: .interactor)
             return .wrongPassword
         }

@@ -21,11 +21,10 @@ import Foundation
 import Storage
 import Common
 import Protection
+import Sync
 
 extension MainRepositoryImpl {
     func export(with password: String?, finished: @escaping (URL?) -> Void) {
-        let jsonEncoder = JSONEncoder()
-        let encryption = ExchangeFileEncryption()
         guard let appVersion, let versionDecoded = appVersion.splitVersion() else {
             Log("Exporting: can't get app version or split it")
             finished(nil)
@@ -38,26 +37,60 @@ extension MainRepositoryImpl {
         }
         
         let servicesForExport = packServices()
+        let fileURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(createFileName())
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Self.writeExport(
+                password: password,
+                appCode: appCode,
+                appVersion: appVersion,
+                sections: sections,
+                services: servicesForExport,
+                fileURL: fileURL
+            )
+            DispatchQueue.main.async {
+                finished(result)
+            }
+        }
+    }
+}
+
+private extension MainRepositoryImpl {
+    static func writeExport(
+        password: String?,
+        appCode: Int,
+        appVersion: String,
+        sections: [ExchangeData2.Group],
+        services servicesForExport: [ExchangeData2.Service],
+        fileURL: URL
+    ) -> URL? {
+        let jsonEncoder = JSONEncoder()
+        let encryption = ExchangeFileEncryption()
         let exportedStruct: ExchangeData2
         
         if let password {
             guard let data = try? jsonEncoder.encode(servicesForExport) else {
                 Log("Exporting: can't encode services for encryption")
-                finished(nil)
-                return
+                return nil
             }
             
-            guard let encryptedData = encryption.encrypt(with: password, data: data) else {
+            let kdf = ExchangeKDFParameters.current
+            let salt = ExchangeFileEncryption.randomSalt(length: ExchangeFileKeyDerivation.saltLength)
+            guard let key = ExchangeFileKeyDerivation.deriveKey(for: password, parameters: kdf, salt: salt) else {
+                Log("Exporting: can't derive key")
+                return nil
+            }
+            guard let encryptedData = encryption.encrypt(with: key, salt: salt, data: data) else {
                 Log("Exporting: can't encrypt data")
-                finished(nil)
-                return
+                return nil
             }
             exportedStruct = ExchangeData2(
                 appOrigin: .ios,
                 appVersionCode: appCode,
                 appVersionName: appVersion,
-                schemaVersion: ExchangeConsts.schemaVersion,
+                schemaVersion: ExchangeConsts.schemaVersionV5,
                 services: [],
+                kdf: kdf,
                 servicesEncrypted: encryptedData.data,
                 reference: encryptedData.reference,
                 groups: sections
@@ -67,27 +100,25 @@ extension MainRepositoryImpl {
                 appOrigin: .ios,
                 appVersionCode: appCode,
                 appVersionName: appVersion,
-                schemaVersion: ExchangeConsts.schemaVersion,
+                schemaVersion: ExchangeConsts.schemaVersionV4,
                 services: servicesForExport,
+                kdf: nil,
                 servicesEncrypted: nil,
                 reference: nil,
                 groups: sections
             )
         }
         
-        guard let encoded = try? jsonEncoder.encode(exportedStruct) else {
-            finished(nil); return }
+        guard let encoded = try? jsonEncoder.encode(exportedStruct) else { return nil }
 
-        let fileURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(createFileName())
         do {
             try encoded.write(to: fileURL)
         } catch {
             Log("Exporting: Can't save exported file, error: \(error)")
-            finished(nil)
-            return
+            return nil
         }
 
-        finished(fileURL)
+        return fileURL
     }
 }
 

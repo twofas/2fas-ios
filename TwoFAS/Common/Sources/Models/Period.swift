@@ -44,10 +44,15 @@ public enum Period: Int, CaseIterable, Equatable, Identifiable {
         }
         return create(intValue)
     }
-    
-    public static func verifyIfPresent(_ value: String?) -> Bool {
-        guard let value else { return true }
-        guard let intValue = Int(value), Period(rawValue: intValue) != nil else { return false }
-        return true
+
+    public static func createIfSupported(_ value: Int?) -> Self? {
+        guard let value else { return defaultValue }
+        return Period(rawValue: value)
+    }
+
+    public static func createIfSupported(_ value: String?) -> Self? {
+        guard let value else { return defaultValue }
+        guard let intValue = Int(value) else { return nil }
+        return Period(rawValue: intValue)
     }
 }

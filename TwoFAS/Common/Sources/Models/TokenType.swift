@@ -33,5 +33,10 @@ public enum TokenType: String, CaseIterable, Equatable {
             return defaultValue
         }
         return instance
-    }    
+    }
+
+    public static func createIfSupported(_ value: String?) -> Self? {
+        guard let value else { return defaultValue }
+        return TokenType(rawValue: value.uppercased())
+    }
 }

@@ -47,41 +47,29 @@ final class ImportKeysFlowController: FlowController {
 
     func start() {
         if showWarning {
-            toWarning { [weak self] in self?.askEncryptionType() }
+            toWarning { [weak self] in self?.pickFile() }
         } else {
-            askEncryptionType()
+            pickFile()
         }
     }
 }
 
 private extension ImportKeysFlowController {
-    func askEncryptionType() {
-        toAskEncryptionType { [weak self] type in
-            switch type {
-            case .systemKey:
-                self?.pickFile(password: nil)
-            case .customPassword:
-                self?.toCollectPassword { [weak self] password in
-                    self?.pickFile(password: password)
-                }
-            }
-        }
-    }
-
-    func pickFile(password: String?) {
+    func pickFile() {
         toDocumentPicker { [weak self] url in
-            self?.runImport(url: url, password: password)
+            self?.runImport(url: url)
         }
     }
 
-    func runImport(url: URL, password: String?) {
-        interactor.importKeys(url: url, password: password) { [weak self] result in
+    func runImport(url: URL) {
+        interactor.importKeys(url: url) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success:
                 self.parent?.importKeysDidFinish(success: true)
-            case .failure:
-                self.toKeysImportError()
+            case .failure(let error):
+                Log("ImportKeysFlowController - import failed: \(error)", module: .ui, severity: .error)
+                self.toKeysImportError(error)
                 self.parent?.importKeysDidFinish(success: false)
             }
         }
@@ -103,56 +91,6 @@ private extension ImportKeysFlowController {
         vc.present(alert, animated: true)
     }
 
-    func toAskEncryptionType(completion: @escaping (ImportKeysEncryptionType) -> Void) {
-        guard let vc = _viewController else { return }
-        let alert = UIAlertController(
-            title: T.Backup.encryptionTitle,
-            message: T.Backup.encryptionMethodFooter,
-            preferredStyle: .actionSheet
-        )
-        alert.addAction(UIAlertAction(title: T.Backup.keyImportSystemKey, style: .default) { _ in
-            completion(.systemKey)
-        })
-        alert.addAction(UIAlertAction(title: T.Backup.customPassword, style: .default) { _ in
-            completion(.customPassword)
-        })
-        alert.addAction(UIAlertAction(title: T.Commons.cancel, style: .cancel) { [weak self] _ in
-            self?.parent?.importKeysDidCancel()
-        })
-        if let popover = alert.popoverPresentationController {
-            popover.sourceView = vc.view
-            popover.sourceRect = CGRect(
-                x: vc.view.bounds.midX,
-                y: vc.view.bounds.midY,
-                width: 0,
-                height: 0
-            )
-            popover.permittedArrowDirections = []
-        }
-        vc.present(alert, animated: true)
-    }
-
-    func toCollectPassword(completion: @escaping (String) -> Void) {
-        guard let vc = _viewController else { return }
-        let alert = UIAlertController(
-            title: T.Backup.enterPasswordDialogTitle,
-            message: nil,
-            preferredStyle: .alert
-        )
-        alert.addTextField { textField in
-            textField.isSecureTextEntry = true
-            textField.placeholder = T.Backup.password
-        }
-        alert.addAction(UIAlertAction(title: T.Commons.cancel, style: .cancel) { [weak self] _ in
-            self?.parent?.importKeysDidCancel()
-        })
-        alert.addAction(UIAlertAction(title: T.Commons.apply, style: .default) { _ in
-            let password = alert.textFields?.first?.text ?? ""
-            completion(password)
-        })
-        vc.present(alert, animated: true)
-    }
-
     func toDocumentPicker(completion: @escaping (URL) -> Void) {
         guard let vc = _viewController else { return }
         let delegate = ImportKeysDocumentPickerDelegate(completion: completion) { [weak self] cancelled in
@@ -168,11 +106,16 @@ private extension ImportKeysFlowController {
         vc.present(picker, animated: true)
     }
 
-    func toKeysImportError() {
+    func toKeysImportError(_ error: ImportKeysError) {
         guard let vc = _viewController else { return }
+        
+        let message = switch error {
+        case .doesNotOpenBackup: T.Backup.keysImportWrongKeys
+        case .cannotOpenFile, .cannotParseFile, .invalidKeys: T.Backup.keysImportError
+        }
         let alert = UIAlertController(
             title: T.Commons.error,
-            message: T.Backup.keysImportError,
+            message: message,
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: T.Commons.ok, style: .default))

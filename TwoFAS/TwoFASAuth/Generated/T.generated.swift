@@ -508,6 +508,8 @@ internal enum T {
     internal static let keyImportSystemKey = T.tr("Localizable", "backup__key_import_system_key", fallback: "System Key")
     /// Failed to import keys.
     internal static let keysImportError = T.tr("Localizable", "backup__keys_import_error", fallback: "Failed to import keys.")
+    /// These keys don't open your iCloud backup – it was encrypted with other keys or with a password. Nothing was changed.
+    internal static let keysImportWrongKeys = T.tr("Localizable", "backup__keys_import_wrong_keys", fallback: "These keys don't open your iCloud backup – it was encrypted with other keys or with a password. Nothing was changed.")
     /// Importing keys will overwrite your current encryption keys. Do you want to continue?
     internal static let keysImportWarning = T.tr("Localizable", "backup__keys_import_warning", fallback: "Importing keys will overwrite your current encryption keys. Do you want to continue?")
     /// Local file

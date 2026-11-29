@@ -460,6 +460,12 @@ final class SyncTestDevice {
         syncHandler.firstStart()
     }
 
+    /// A sync of a device whose keys are whatever it has in memory now
+    func synchronizeWithoutReloadingKeys(completion: @escaping (Outcome) -> Void) {
+        onOutcome = completion
+        syncHandler.synchronize()
+    }
+
     func synchronize(completion: @escaping (Outcome) -> Void) {
         onOutcome = completion
         // What the iCloud Keychain delivered since the last time (the system key made by another device) –

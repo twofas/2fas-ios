@@ -388,149 +388,29 @@ final class SyncEncryptionHandler {
     func importKeys(
         salt: Data,
         systemKey: Data,
-        password: String?,
         cloudReference: Data? = nil,
         cloudEncryption: Info.Encryption? = nil
     ) -> CloudKeysImportResult {
-        Log("SyncEncryptionHandler: importing keys, has password: \(password != nil)")
+        Log(
+            "SyncEncryptionHandler: importing keys. Reference of the cloud known: \(cloudReference != nil), the "
+            + "cloud names the key: \(cloudEncryption?.rawValue ?? "unknown")",
+            module: .cloudSync
+        )
         guard systemKey.count == 32, salt.count >= Self.saltByteCount else {
             Log("SyncEncryptionHandler: imported keys have unexpected sizes", module: .cloudSync, severity: .error)
             return .invalidKeys
         }
-        var derived = ImportedUserKey.noPassword
-        if let password {
-            derived = Self.importedUserKey(
-                password: password,
-                salt: salt,
-                parameterSets: candidateKDFParameters,
-                cloudReference: cloudReference,
-                reference: reference
-            )
-        }
-        return finishImport(
-            salt: salt,
-            systemKey: systemKey,
-            password: password,
-            cloudReference: cloudReference,
-            cloudEncryption: cloudEncryption,
-            derived: derived
-        )
-    }
-    
-    /// `importKeys` with the key of the password derived off the calling thread – deriving takes a noticeable
-    /// moment and two sets of parameters may have to be tried. Has to be called on the main thread; `completion`
-    /// is called there too.
-    func importKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        cloudReference: Data?,
-        cloudEncryption: Info.Encryption?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    ) {
-        guard let password, systemKey.count == 32, salt.count >= Self.saltByteCount else {
-            // Nothing to derive
-            completion(importKeys(
-                salt: salt,
-                systemKey: systemKey,
-                password: password,
-                cloudReference: cloudReference,
-                cloudEncryption: cloudEncryption
-            ))
-            return
-        }
-        Log("SyncEncryptionHandler: importing keys, has password: true")
-        // Read here – deriving touches nothing of the handler
-        let parameterSets = candidateKDFParameters
-        let reference = reference
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let derived = Self.importedUserKey(
-                password: password,
-                salt: salt,
-                parameterSets: parameterSets,
-                cloudReference: cloudReference,
-                reference: reference
-            )
-            DispatchQueue.main.async {
-                guard let self else { return }
-                completion(self.finishImport(
-                    salt: salt,
-                    systemKey: systemKey,
-                    password: password,
-                    cloudReference: cloudReference,
-                    cloudEncryption: cloudEncryption,
-                    derived: derived
-                ))
-            }
-        }
-    }
-    
-    private enum ImportedUserKey {
-        /// No password – no user's key
-        case noPassword
-        case key(Data, SyncKDFParameters)
-        case failure(CloudKeysImportResult)
-    }
-    
-    /// The user's key of an imported file – checked against the cloud when its reference is known. Touches
-    /// nothing of the handler – can be called on any thread.
-    private static func importedUserKey(
-        password: String,
-        salt: Data,
-        parameterSets: [SyncKDFParameters],
-        cloudReference: Data?,
-        reference: Data
-    ) -> ImportedUserKey {
-        let importedSalt = Data(salt.prefix(saltByteCount))
-        if let cloudReference {
-            for parameters in parameterSets {
-                guard let key = deriveKey(for: password, parameters: parameters, salt: importedSalt),
-                      open(cloudReference, using: SymmetricKey(data: key)) == reference else { continue }
-                return .key(key, parameters)
-            }
-            return .failure(.doesNotOpenBackup)
-        }
-        // Nothing to check against yet – the first sync does
-        guard let parameters = parameterSets.first else { return .noPassword }
-        guard let key = deriveKey(for: password, parameters: parameters, salt: importedSalt) else {
-            return .failure(.invalidKeys)
-        }
-        return .key(key, parameters)
-    }
-    
-    private static func open(_ data: Data, using key: SymmetricKey) -> Data? {
-        guard let sealedBox = try? AES.GCM.SealedBox(combined: data) else { return nil }
-        return try? AES.GCM.open(sealedBox, using: key)
-    }
-    
-    /// The part of an import that writes: only when `derived` isn't a failure and, without a password, the system
-    /// key opens a cloud sealed with it
-    private func finishImport(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        cloudReference: Data?,
-        cloudEncryption: Info.Encryption?,
-        derived: ImportedUserKey
-    ) -> CloudKeysImportResult {
         let importedSystemKey = SymmetricKey(data: systemKey)
-        var userKey: Data?
-        var userKeyParameters: SyncKDFParameters?
-        switch derived {
-        case .failure(let result):
-            return result
-        case .key(let key, let parameters):
-            userKey = key
-            userKeyParameters = parameters
-        case .noPassword:
-            if password == nil, let cloudReference, cloudEncryption == .system {
-                guard decrypt(cloudReference, using: importedSystemKey) == reference else {
-                    return .doesNotOpenBackup
-                }
+        if let cloudReference, cloudEncryption == .system {
+            guard decrypt(cloudReference, using: importedSystemKey) == reference else {
+                Log(
+                    "SyncEncryptionHandler: import refused – the system key of the file doesn't open the cloud",
+                    module: .cloudSync,
+                    severity: .error
+                )
+                return .doesNotOpenBackup
             }
         }
-        // A cloud sealed with a password and a file imported without one: the system key seals nothing in the
-        // cloud that it could be checked against.
         
         let previousSystemKey = cachedSystemKey
         let hadLocalSystemKey = usesLocalSystemKey
@@ -544,11 +424,7 @@ final class SyncEncryptionHandler {
             usesLocalSystemKey = false
         }
         
-        if let userKey {
-            saveUserKeyParameters(userKeyParameters)
-            saveUserKey(userKey)
-            setUsedKey(.user)
-        } else if password == nil, cloudEncryption != .user {
+        if cloudEncryption == .system || usedKey() == nil {
             setUsedKey(.system)
         }
         cachedIdentifierKey = nil
@@ -556,14 +432,29 @@ final class SyncEncryptionHandler {
         if cachedUsedKey == .user {
             keyDidChange?()
         }
+        logState("keys imported")
         return .imported
     }
     
+    /// DEBUG – the loss of the keys: this device forgets every key of the sync, and nothing is created in their
+    /// place. What is left is what a device restored from a backup has: the data of the app, with what it cached
+    /// of the cloud, and no key to open it with. The next sync stops on the missing keys.
+    ///
+    /// The salt and the system key are removed from the iCloud Keychain – the other devices of the account lose
+    /// them too.
     func debugReloadAllKeys() {
         removeSystemEncryptionElements()
         userDefaults.removeObject(forKey: userKeyKey)
+        userDefaults.removeObject(forKey: usedKeyKey)
+        userDefaults.removeObject(forKey: kdfParametersKey)
+        userDefaults.synchronize()
         cachedUserKey = nil
-        _ = create()
+        cachedUsedKey = .system
+        cachedEncryptionReference = nil
+        // Opened earlier with a key that is gone – not opened again without it
+        cachedIdentifierKey = nil
+        finishKeyChange()
+        logState("DEBUG - all keys were forgotten")
     }
     
     /// Forgets the salt and the system key – `create()` never replaces the ones that exist

@@ -148,6 +148,7 @@ public protocol CloudHandlerType: AnyObject {
     func resetStateBeforeSync()
     func erase(completion: @escaping ResultCallback)
     func syncCouldNotStart()
+    func debugDisableAndClearState()
 }
 
 final class CloudHandler: CloudHandlerType {
@@ -396,7 +397,15 @@ final class CloudHandler: CloudHandlerType {
     }
     
     // MARK: - Erasing
-    
+
+    func debugDisableAndClearState() {
+        Log("Cloud Handler - DEBUG disable and clear state", module: .cloudSync)
+        clearAll()
+        infoHandler.purge()
+        ConstStorage.clearZone()
+        currentState = .disabledAvailable
+    }
+
     func erase(completion: @escaping ResultCallback) {
         Log("Cloud Handler - erase", module: .cloudSync)
         isClearing = true

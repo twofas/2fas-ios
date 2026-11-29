@@ -210,6 +210,31 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(outcomes, 0)
     }
 
+    /// A device restored from a backup: what it cached of the vault is there, the keys aren't. Nothing changed
+    /// in the cloud, so no Info record is fetched to check the keys against – the sync still has to stop.
+    func testKnownVaultWithoutKeysStopsOnTheMissingKeys() {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        let operations = cloud.operations.count
+
+        phone.encryptionHandler.debugReloadAllKeys()
+        XCTAssertNil(phone.encryptionHandler.recordKey)
+        pause()
+        phone.addService("BBBB")
+        let stopped = expectation(description: "the sync stops")
+        var outcome: SyncTestDevice.Outcome?
+        // The keys stay gone: `SyncTestDevice.synchronize` would read them from the keychain again
+        phone.synchronizeWithoutReloadingKeys {
+            outcome = $0
+            stopped.fulfill()
+        }
+        wait(for: [stopped], timeout: 30)
+
+        XCTAssertEqual(outcome, .stopped("encryption error missingSystemKey"))
+        XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
+    }
+
     // MARK: - A change of the password
 
     /// More records than one operation takes: the change of the key is sent in several, and the app may be

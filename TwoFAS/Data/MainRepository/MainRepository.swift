@@ -186,15 +186,11 @@ protocol MainRepository: AnyObject {
     func cloudVerifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void)
     // MARK: Encryption
     func cloudExportKeys() -> (salt: Data, systemKey: Data)?
-    func cloudImportKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    )
+    func cloudImportKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult
     func cloudPackKeys(salt: Data, systemKey: Data) -> Data?
     func cloudUnpackKeys(from jsonData: Data) -> (salt: Data, systemKey: Data)?
     func cloudReloadKeys()
+    func cloudDebugDisableAndForgetAll()
     func cloudCreateEncryptionElements()
 
     // MARK: - Import

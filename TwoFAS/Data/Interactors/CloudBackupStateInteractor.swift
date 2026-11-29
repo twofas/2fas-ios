@@ -51,16 +51,11 @@ public protocol CloudBackupStateInteracting: AnyObject {
     func clearSaveSuccessSync()
     
     func exportKeys() -> (salt: Data, systemKey: Data)?
-    /// The key of the password is derived off the main thread; `completion` is called on the main thread
-    func importKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    )
+    func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult
     func packKeys(salt: Data, systemKey: Data) -> Data?
     func unpackKeys(from jsonData: Data) -> (salt: Data, systemKey: Data)?
     func reloadKeys()
+    func debugDisableAndForgetAll()
     func createEncryptionElements()
 
     var allServicesRemovedPending: Bool { get }
@@ -186,13 +181,8 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
         mainRepository.cloudExportKeys()
     }
     
-    func importKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    ) {
-        mainRepository.cloudImportKeys(salt: salt, systemKey: systemKey, password: password, completion: completion)
+    func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
+        mainRepository.cloudImportKeys(salt: salt, systemKey: systemKey)
     }
     
     func packKeys(salt: Data, systemKey: Data) -> Data? {
@@ -205,6 +195,13 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
     
     func reloadKeys() {
         mainRepository.cloudReloadKeys()
+    }
+
+    func debugDisableAndForgetAll() {
+        Log("CloudBackupStateInteractor - DEBUG disable and forget all", module: .interactor)
+        mainRepository.cloudDebugDisableAndForgetAll()
+        saveStates()
+        stateChanged?()
     }
 
     func createEncryptionElements() {

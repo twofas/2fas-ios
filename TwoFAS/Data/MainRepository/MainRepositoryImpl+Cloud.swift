@@ -181,13 +181,8 @@ extension MainRepositoryImpl {
         SyncInstance.exportKeys()
     }
     
-    func cloudImportKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    ) {
-        SyncInstance.importKeys(salt: salt, systemKey: systemKey, password: password, completion: completion)
+    func cloudImportKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
+        SyncInstance.importKeys(salt: salt, systemKey: systemKey)
     }
     
     func cloudPackKeys(salt: Data, systemKey: Data) -> Data? {
@@ -209,6 +204,12 @@ extension MainRepositoryImpl {
     
     func cloudReloadKeys() {
         SyncInstance.debugReloadAllKeys()
+    }
+
+    func cloudDebugDisableAndForgetAll() {
+        SyncInstance.debugDisableAndForgetAll()
+        userDefaultsRepository.saveSuccessSyncDate(nil)
+        userDefaultsRepository.clearAllServicesRemovedPending()
     }
 
     func cloudCreateEncryptionElements() {

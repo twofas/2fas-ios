@@ -123,6 +123,11 @@ extension RequirementCheckHandler: RequirementCheckHandling {
                 + "\(infoHandler.metadata != nil), migrating: \(migrationPending))",
                 module: .cloudSync
             )
+            if infoHandler.metadata != nil, !encryptionHandler.hasCompleteEncryptionElements {
+                Log("RequirementCheckHandler - STOP: the keys of the known vault are missing", module: .cloudSync)
+                encryptionError?(missingKeysOfKnownVault)
+                return true
+            }
         }
         Log("RequirementCheckHandler - everything is fine. Continuing ...", module: .cloudSync)
         return false
@@ -142,5 +147,10 @@ extension RequirementCheckHandler: RequirementCheckHandling {
     
     private var encryptionReference: Data? {
         encryptionHandler.encryptionReference
+    }
+    
+    private var missingKeysOfKnownVault: EncryptionError {
+        guard infoHandler.encryptionType == .user else { return .missingSystemKey }
+        return encryptionHandler.hasSystemEncryptionElements ? .missingUserKey : .missingAllKeys
     }
 }

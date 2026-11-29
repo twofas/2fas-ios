@@ -172,7 +172,6 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         let result = device.importKeys(
             salt: keys.salt,
             systemKey: keys.systemKey,
-            password: nil,
             cloudReference: cloudReference,
             cloudEncryption: .user
         )
@@ -229,7 +228,7 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         let cloudReference = try XCTUnwrap(direct.encryptionReference)
 
         let device = makeDevice()
-        XCTAssertEqual(device.importKeys(salt: keys.salt, systemKey: keys.systemKey, password: nil), .imported)
+        XCTAssertEqual(device.importKeys(salt: keys.salt, systemKey: keys.systemKey), .imported)
         let derived = expectation(description: "derived")
         device.deriveUserKey(for: "correct horse", parameters: .current) { key in
             XCTAssertTrue(Thread.isMainThread)
@@ -247,81 +246,6 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         XCTAssertTrue(device.verifyUserPassword("correct horse"))
     }
 
-    func testKeysImportedOffTheMainThreadAreCheckedTheSameWay() throws {
-        let owner = makeDevice()
-        guard case .success = owner.create() else { throw XCTSkip("The keychain isn't available in this run") }
-        owner.setUserPassword("correct horse")
-        let info = owner.cloudEncryptionInfo(cached: .empty)
-        let cloudReference = try XCTUnwrap(owner.encryptionReference)
-        let keys = try XCTUnwrap(owner.exportKeys())
-
-        func importKeys(
-            on device: SyncEncryptionHandler,
-            salt: Data,
-            systemKey: Data,
-            password: String?
-        ) -> CloudKeysImportResult? {
-            var result: CloudKeysImportResult?
-            let imported = expectation(description: "imported")
-            device.importKeys(
-                salt: salt,
-                systemKey: systemKey,
-                password: password,
-                cloudReference: cloudReference,
-                cloudEncryption: .user
-            ) {
-                XCTAssertTrue(Thread.isMainThread)
-                result = $0
-                imported.fulfill()
-            }
-            wait(for: [imported], timeout: 20)
-            return result
-        }
-
-        let device = makeDevice()
-        device.cloudEncryptionInfoFetched(info)
-        XCTAssertEqual(
-            importKeys(on: device, salt: keys.salt, systemKey: keys.systemKey, password: "wrong horse"),
-            .doesNotOpenBackup
-        )
-        XCTAssertNil(device.exportKeys())
-        XCTAssertEqual(
-            importKeys(on: device, salt: keys.salt, systemKey: Data(count: 16), password: "correct horse"),
-            .invalidKeys
-        )
-        XCTAssertNil(device.exportKeys())
-
-        XCTAssertEqual(
-            importKeys(on: device, salt: keys.salt, systemKey: keys.systemKey, password: "correct horse"),
-            .imported
-        )
-        XCTAssertEqual(device.encryptionType, .user)
-        XCTAssertEqual(device.decrypt(cloudReference), reference)
-        XCTAssertEqual(device.exportKeys()?.systemKey, keys.systemKey)
-    }
-
-    /// Before the cloud was read, an import derives the key the way the last key of this device was derived –
-    /// like recovering the key with the password does
-    func testImportBeforeTheCloudWasReadUsesTheParametersSavedOnTheDevice() throws {
-        let owner = makeDevice()
-        guard case .success = owner.create() else { throw XCTSkip("The keychain isn't available in this run") }
-        owner.setUserPassword("correct horse")
-        let cloudReference = try XCTUnwrap(owner.encryptionReference)
-        let keys = try XCTUnwrap(owner.exportKeys())
-
-        let device = makeDevice()
-        guard case .success = device.create() else { throw XCTSkip("The keychain isn't available in this run") }
-        device.setUserPassword("another password")
-
-        XCTAssertEqual(
-            device.importKeys(salt: keys.salt, systemKey: keys.systemKey, password: "correct horse"),
-            .imported
-        )
-
-        XCTAssertEqual(device.encryptionType, .user)
-        XCTAssertEqual(device.decrypt(cloudReference), reference)
-    }
-
     // MARK: - Importing keys
 
     func testImportedSystemKeyMustOpenACloudSealedWithIt() throws {
@@ -336,7 +260,6 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
             device.importKeys(
                 salt: keys.salt,
                 systemKey: wrongKey,
-                password: nil,
                 cloudReference: cloudReference,
                 cloudEncryption: .system
             ),
@@ -349,7 +272,6 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
             device.importKeys(
                 salt: keys.salt,
                 systemKey: keys.systemKey,
-                password: nil,
                 cloudReference: cloudReference,
                 cloudEncryption: .system
             ),
@@ -359,7 +281,9 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         XCTAssertEqual(device.decrypt(cloudReference), reference)
     }
 
-    func testImportWithAWrongPasswordChangesNothing() throws {
+    /// The file carries no user's key – the password is asked for by the sync, and the key is recovered with what
+    /// the Info record carries
+    func testImportIntoACloudSealedWithAPasswordLeavesThePasswordToTheSync() throws {
         let owner = makeDevice()
         guard case .success = owner.create() else { throw XCTSkip("The keychain isn't available in this run") }
         owner.setUserPassword("correct horse")
@@ -373,24 +297,62 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
             device.importKeys(
                 salt: keys.salt,
                 systemKey: keys.systemKey,
-                password: "wrong horse",
-                cloudReference: cloudReference,
-                cloudEncryption: .user
-            ),
-            .doesNotOpenBackup
-        )
-        XCTAssertNil(device.exportKeys())
-
-        XCTAssertEqual(
-            device.importKeys(
-                salt: keys.salt,
-                systemKey: keys.systemKey,
-                password: "correct horse",
                 cloudReference: cloudReference,
                 cloudEncryption: .user
             ),
             .imported
         )
+        XCTAssertEqual(device.encryptionType, .system)
+        XCTAssertEqual(device.exportKeys()?.systemKey, keys.systemKey)
+        XCTAssertNil(device.decrypt(cloudReference))
+
+        XCTAssertFalse(device.recoverUserKey(password: "wrong horse", cloudReference: cloudReference))
+        XCTAssertEqual(device.encryptionType, .system)
+
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloudReference))
+        XCTAssertEqual(device.encryptionType, .user)
+        XCTAssertEqual(device.decrypt(cloudReference), reference)
+        XCTAssertFalse(device.usesLocalSystemKey)
+    }
+
+    /// The salt of the file isn't the one the user's key of the cloud was derived with
+    func testPasswordAfterAnImportUsesTheSaltOfTheCloud() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let otherSalt = Data(repeating: 3, count: 32)
+        XCTAssertNotEqual(Data(otherSalt.prefix(16)), cloud.info.kdfSalt)
+
+        let device = makeDevice()
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertEqual(
+            device.importKeys(
+                salt: otherSalt,
+                systemKey: Data(repeating: 9, count: 32),
+                cloudReference: cloud.reference,
+                cloudEncryption: .user
+            ),
+            .imported
+        )
+
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+        XCTAssertEqual(device.cloudEncryptionInfo(cached: .empty).kdfSalt, cloud.info.kdfSalt)
+        XCTAssertEqual(device.decrypt(cloud.reference), reference)
+    }
+
+    /// Without the Info record nothing is derived – the user's key this device has stays in use
+    func testImportBeforeTheCloudWasReadKeepsTheUsersKeyOfTheDevice() throws {
+        let owner = makeDevice()
+        guard case .success = owner.create() else { throw XCTSkip("The keychain isn't available in this run") }
+        let keys = try XCTUnwrap(owner.exportKeys())
+        owner.setUserPassword("correct horse")
+        let cloudReference = try XCTUnwrap(owner.encryptionReference)
+
+        let device = makeDevice()
+        XCTAssertEqual(device.importKeys(salt: keys.salt, systemKey: keys.systemKey), .imported)
+        XCTAssertEqual(device.encryptionType, .system)
+        XCTAssertNil(device.decrypt(cloudReference))
+
+        device.setUserPassword("correct horse")
+        XCTAssertEqual(device.importKeys(salt: keys.salt, systemKey: keys.systemKey), .imported)
         XCTAssertEqual(device.encryptionType, .user)
         XCTAssertEqual(device.decrypt(cloudReference), reference)
     }
@@ -398,11 +360,11 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
     func testImportRejectsKeysOfUnexpectedSizes() {
         let device = makeDevice()
         XCTAssertEqual(
-            device.importKeys(salt: Data(count: 32), systemKey: Data(count: 16), password: nil),
+            device.importKeys(salt: Data(count: 32), systemKey: Data(count: 16)),
             .invalidKeys
         )
         XCTAssertEqual(
-            device.importKeys(salt: Data(count: 4), systemKey: Data(count: 32), password: nil),
+            device.importKeys(salt: Data(count: 4), systemKey: Data(count: 32)),
             .invalidKeys
         )
         XCTAssertNil(device.exportKeys())

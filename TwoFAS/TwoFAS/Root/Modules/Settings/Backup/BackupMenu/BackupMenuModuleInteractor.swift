@@ -43,6 +43,7 @@ protocol BackupMenuModuleInteracting: AnyObject {
     var syncSuccessDate: Date? { get }
 
     func reloadKeys()
+    func disableAndForgetAll()
 
     var openBackupExportOnAppear: Bool { get }
     func setOpenBackupExportOnAppear(_ value: Bool)
@@ -136,6 +137,10 @@ extension BackupMenuModuleInteractor: BackupMenuModuleInteracting {
     func reloadKeys() {
         cloudBackup.disableBackup()
         cloudBackup.reloadKeys()
+    }
+
+    func disableAndForgetAll() {
+        cloudBackup.debugDisableAndForgetAll()
     }
 
     var openBackupExportOnAppear: Bool {

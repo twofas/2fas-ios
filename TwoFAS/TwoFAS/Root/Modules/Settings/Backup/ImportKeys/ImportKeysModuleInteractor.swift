@@ -21,11 +21,6 @@ import Foundation
 import Data
 import Common
 
-enum ImportKeysEncryptionType {
-    case systemKey
-    case customPassword
-}
-
 enum ImportKeysError: Error {
     case cannotOpenFile
     case cannotParseFile
@@ -36,11 +31,7 @@ enum ImportKeysError: Error {
 }
 
 protocol ImportKeysModuleInteracting: AnyObject {
-    func importKeys(
-        url: URL,
-        password: String?,
-        completion: @escaping (Result<Void, ImportKeysError>) -> Void
-    )
+    func importKeys(url: URL, completion: @escaping (Result<Void, ImportKeysError>) -> Void)
 }
 
 final class ImportKeysModuleInteractor {
@@ -52,11 +43,7 @@ final class ImportKeysModuleInteractor {
 }
 
 extension ImportKeysModuleInteractor: ImportKeysModuleInteracting {
-    func importKeys(
-        url: URL,
-        password: String?,
-        completion: @escaping (Result<Void, ImportKeysError>) -> Void
-    ) {
+    func importKeys(url: URL, completion: @escaping (Result<Void, ImportKeysError>) -> Void) {
         let dataResult = readFileAt(url: url)
         guard case .success(let data) = dataResult else {
             if case .failure(let error) = dataResult {
@@ -68,12 +55,15 @@ extension ImportKeysModuleInteractor: ImportKeysModuleInteracting {
             completion(.failure(.cannotParseFile))
             return
         }
-        cloudBackup.importKeys(salt: keys.salt, systemKey: keys.systemKey, password: password) { result in
-            switch result {
-            case .imported: completion(.success(()))
-            case .invalidKeys: completion(.failure(.invalidKeys))
-            case .doesNotOpenBackup: completion(.failure(.doesNotOpenBackup))
+        switch cloudBackup.importKeys(salt: keys.salt, systemKey: keys.systemKey) {
+        case .imported:
+            if case .disabledNotAvailable(.encryptionError) = cloudBackup.iCloudState {
+                Log("ImportKeysModuleInteractor - keys imported, turning the stopped backup on")
+                cloudBackup.enableBackup()
             }
+            completion(.success(()))
+        case .invalidKeys: completion(.failure(.invalidKeys))
+        case .doesNotOpenBackup: completion(.failure(.doesNotOpenBackup))
         }
     }
 }

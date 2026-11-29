@@ -119,6 +119,9 @@ extension BackupMenuPresenter {
         
         #if DEV
             advancedSection.cells.append(.init(title: "[DEBUG] Reload Keys", action: .reloadKeys))
+            advancedSection.cells.append(
+                .init(title: "[DEBUG] Disable Sync & Forget All", action: .disableAndForgetAll)
+            )
         #endif
         menu.append(advancedSection)
                 

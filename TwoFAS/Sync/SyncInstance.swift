@@ -224,6 +224,12 @@ public enum SyncInstance {
     
     public static func debugReloadAllKeys() {
         syncEncryptionHandler.debugReloadAllKeys()
+        cloudHandler.synchronize()
+    }
+
+    public static func debugDisableAndForgetAll() {
+        cloudHandler.debugDisableAndClearState()
+        syncEncryptionHandler.debugReloadAllKeys()
     }
 
     @discardableResult
@@ -239,22 +245,13 @@ public enum SyncInstance {
     }
     
     /// The keys are checked against what the Info record of the cloud says, when it was read already
-    /// The key of the password is derived off the main thread. Has to be called on the main thread; `completion`
-    /// is called there too.
-    public static func importKeys(
-        salt: Data,
-        systemKey: Data,
-        password: String?,
-        completion: @escaping (CloudKeysImportResult) -> Void
-    ) {
+    public static func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
         let cloud = cloudEncryption?()
-        syncEncryptionHandler.importKeys(
+        return syncEncryptionHandler.importKeys(
             salt: salt,
             systemKey: systemKey,
-            password: password,
             cloudReference: cloud?.reference,
-            cloudEncryption: cloud?.type,
-            completion: completion
+            cloudEncryption: cloud?.type
         )
     }
     

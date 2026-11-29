@@ -298,7 +298,10 @@ final class CloudHandler: CloudHandlerType {
         case .disabledNotAvailable:
             Log("Cloud Handler - Can't enable if cloud is not available", module: .cloudSync)
         case .unknown:
-            Log("Cloud Handler - Can't enable - state unknown", module: .cloudSync)
+            Log("Cloud Handler - enable and state is unknown - enabling after check!", module: .cloudSync)
+            setEnabled()
+            userToggledState?(true)
+            checkState()
         }
     }
     

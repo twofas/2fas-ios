@@ -28,6 +28,9 @@ public protocol LinkInteracting: AnyObject {
     var reloadDataAndRefresh: Callback? { get set }
     var shouldRename: ((String, String) -> Void)? { get set }
     var serviceWasCreated: ((ServiceData) -> Void)? { get set }
+    #if DEBUG
+    var showTwoFASWebExtensionPairing: ((ExtensionID, Bool) -> Void)? { get set }
+    #endif
     
     func shouldHandleURL(url: URL) -> Bool
     func handleURLIfNecessary()
@@ -48,6 +51,9 @@ final class LinkInteractor {
     var reloadDataAndRefresh: Callback?
     var shouldRename: ((String, String) -> Void)?
     var serviceWasCreated: ((ServiceData) -> Void)?
+    #if DEBUG
+    var showTwoFASWebExtensionPairing: ((ExtensionID, Bool) -> Void)?
+    #endif
     
     init(mainRepository: MainRepository, interactorNew: NewCodeInteracting) {
         self.mainRepository = mainRepository
@@ -71,6 +77,18 @@ extension LinkInteractor: LinkInteracting {
             mainRepository.setExchangeToken(code)
             return true
         }
+
+        #if DEBUG
+        if Code.isE2EPairLink(url) {
+            guard Code.e2ePairExtensionID(from: url) != nil else {
+                Log("LinkInteractor - shouldHandleURL - e2e pair link - invalid QR - ignoring", module: .interactor)
+                return false
+            }
+            Log("LinkInteractor - shouldHandleURL - e2e pair link - storing URL", module: .interactor)
+            mainRepository.storeURL(url)
+            return true
+        }
+        #endif
 
         let (canHandle, shouldSave) = mainRepository.handleURL(url)
         Log("LinkInteractor - shouldHandleURL: canHandle: \(canHandle), shouldSave: \(shouldSave)", module: .interactor)
@@ -118,6 +136,14 @@ extension LinkInteractor: LinkInteracting {
         case .service(let code):
             Log("LinkInteractor - handleCodeIfNecessary - no code", module: .interactor)
             handleCode(code)
+        #if DEBUG
+        case .twoFASWebExtension(let extensionID):
+            Log("LinkInteractor - handleCodeIfNecessary - e2e pair link", module: .interactor)
+            mainRepository.clearStoredURL()
+            let wasUserAskedAboutPush = mainRepository.notificationState == .allowed
+                || mainRepository.notificationState == .denied
+            showTwoFASWebExtensionPairing?(extensionID, wasUserAskedAboutPush)
+        #endif
         default:
             Log("LinkInteractor - handleCodeIfNecessary - not supported type - exiting", module: .interactor)
             mainRepository.clearStoredURL()

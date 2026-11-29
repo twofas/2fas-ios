@@ -622,6 +622,13 @@ private extension TokensModuleInteractor {
             self?.linkAction?(.shouldRename(currentName: currentName, secret: secret))
         }
         linkInteractor.serviceWasCreated = { [weak self] in self?.linkAction?(.serviceWasCreaded(serviceData: $0)) }
+        #if DEBUG
+        linkInteractor.showTwoFASWebExtensionPairing = { [weak self] extensionID, wasUserAskedAboutPush in
+            self?.linkAction?(
+                .twoFASWebExtensionPairing(extensionID: extensionID, wasUserAskedAboutPush: wasUserAskedAboutPush)
+            )
+        }
+        #endif
     }
     
     private func createNormalSnapshot(isSearching: Bool) -> NSDiffableDataSourceSnapshot<TokensSection, TokenCell> {

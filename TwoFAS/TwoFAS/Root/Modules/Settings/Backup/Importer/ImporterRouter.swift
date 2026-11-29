@@ -127,8 +127,8 @@ extension ImporterRouter: ImporterOpenFileHeadlessFlowControlling {
         flowController?.showWrongPassword()
     }
 
-    func toImportSummary(count: Int) {
-        flowController?.showImportSummary(count: count)
+    func toImportSummary(count: Int, isBackupFile: Bool) {
+        flowController?.showImportSummary(count: count, isBackupFile: isBackupFile)
     }
 }
 

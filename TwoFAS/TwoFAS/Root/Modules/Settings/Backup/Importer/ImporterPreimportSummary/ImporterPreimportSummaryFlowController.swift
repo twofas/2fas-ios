@@ -21,6 +21,6 @@ import Foundation
 
 protocol ImporterPreimportSummaryFlowControlling: AnyObject {
     func toClose()
-    func toImportSummary(count: Int)
+    func toImportSummary(count: Int, isBackupFile: Bool)
     func toFileError(error: ImporterOpenFileError)
 }

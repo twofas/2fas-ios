@@ -124,15 +124,17 @@ final class ImporterOpenFileHeadlessFlowController: FlowController {
         (navigationController ?? _viewController).present(alert, animated: true, completion: nil)
     }
 
-    func showImportSummary(count: Int) {
+    func showImportSummary(count: Int, isBackupFile: Bool) {
         let alert = AlertControllerDismissFlow(
             title: T.Backup.importCompletedSuccessfuly,
             message: T.Backup.servicesImportedCount(count),
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: T.Commons.tokens, style: .default, handler: { _ in
-            NotificationCenter.default.post(name: .switchToTokens, object: nil)
-        }))
+        if !isBackupFile {
+            alert.addAction(UIAlertAction(title: T.Commons.tokens, style: .default, handler: { _ in
+                NotificationCenter.default.post(name: .switchToTokens, object: nil)
+            }))
+        }
         alert.addAction(UIAlertAction(title: T.Commons.close, style: .cancel, handler: nil))
         
         alert.didDisappear = { [weak self] _ in

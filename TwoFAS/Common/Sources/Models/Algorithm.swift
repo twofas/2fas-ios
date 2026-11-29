@@ -40,9 +40,8 @@ public enum Algorithm: String, Equatable, CaseIterable, Identifiable {
         return instance
     }
     
-    public static func verifyIfPresent(_ value: String?) -> Bool {
-        guard let value else { return true }
-        guard Algorithm(rawValue: value.uppercased()) != nil else { return false }
-        return true
+    public static func createIfSupported(_ value: String?) -> Self? {
+        guard let value else { return defaultValue }
+        return Algorithm(rawValue: value.uppercased())
     }
 }

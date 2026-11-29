@@ -42,7 +42,10 @@ extension Code {
         else { return nil }
                 
         let codes = unpacked.otpParameters.compactMap { param -> Code? in
-            guard let secret = param.secretValue?.sanitazeSecret(), secret.isValidSecret() else { return nil }
+            guard !param.hasUnrecognizedValue,
+                  let secret = param.secretValue?.sanitazeSecret(),
+                  secret.isValidSecret()
+            else { return nil }
             let digits: Digits = {
                 if let value = param.digitsValue {
                     return value

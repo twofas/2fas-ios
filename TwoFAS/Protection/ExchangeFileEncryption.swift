@@ -61,6 +61,23 @@ public final class ExchangeFileEncryption {
         return nil
     }
     
+    public func encrypt(with key: SymmetricKey, salt: Data, data: Data) -> EncryptionResult? {
+        do {
+            let encryptedData = try encrypt(with: key, salt: salt, iv: AES.GCM.Nonce(), data: data)
+            let encryptedReference = try encrypt(
+                with: key,
+                salt: salt,
+                iv: AES.GCM.Nonce(),
+                data: Keys.Reference.dataValue
+            )
+
+            return .init(data: encryptedData, reference: encryptedReference)
+        } catch {
+            Log("Can't encode data, error: \(error)", module: .protection)
+        }
+        return nil
+    }
+
     private func encrypt(with key: SymmetricKey, salt: Data, iv: AES.GCM.Nonce, data: Data) throws -> String {
         let sealedBox = try AES.GCM.seal(data, using: key, nonce: iv)
         let base64Cypher = (sealedBox.ciphertext + sealedBox.tag).base64EncodedString()
@@ -70,16 +87,30 @@ public final class ExchangeFileEncryption {
     }
     
     public func decrypt(password: String, encodedData: String, encodedReference: String) -> Data? {
+        decrypt(encodedData: encodedData, encodedReference: encodedReference) { salt in
+            guard let keyPBKDF2 = pbkdf2(password: password, salt: salt) else {
+                Log("Can't create pbkdf2", module: .protection)
+                return nil
+            }
+            return SymmetricKey(data: keyPBKDF2)
+        }
+    }
+
+    public func decrypt(
+        encodedData: String,
+        encodedReference: String,
+        key: (_ salt: Data) -> SymmetricKey?
+    ) -> Data? {
         let originalReference = Keys.Reference.dataValue
         guard let data = encodedData.splitBase64String(), let reference = encodedReference.splitBase64String() else {
             Log("Can't get data from passed arguments: \(encodedData), \(encodedReference)", module: .protection)
             return nil
         }
-        
+
         do {
+            guard let referenceKey = key(reference.salt) else { return nil }
             let decodedReference = try decrypt(
-                using: password,
-                salt: reference.salt,
+                using: referenceKey,
                 iv: reference.IV,
                 data: reference.data
             )
@@ -87,21 +118,29 @@ public final class ExchangeFileEncryption {
                 Log("Decoded reference doesn't match original one", module: .protection)
                 return nil
             }
-            return try decrypt(using: password, salt: data.salt, iv: data.IV, data: data.data)
+            let dataKey: SymmetricKey
+            if data.salt == reference.salt {
+                dataKey = referenceKey
+            } else {
+                guard let key = key(data.salt) else { return nil }
+                dataKey = key
+            }
+            return try decrypt(using: dataKey, iv: data.IV, data: data.data)
         } catch {
             Log("Can't decode data: \(error)", module: .protection)
         }
         return nil
     }
-    
-    private func decrypt(using password: String, salt: Data, iv: Data, data: Data) throws -> Data? {
-        guard let keyPBKDF2 = pbkdf2(password: password, salt: salt) else {
-            Log("Can't create pbkdf2", module: .protection)
-            return nil
+
+    public static func randomSalt(length: Int) -> Data {
+        var data = Data(count: length)
+        _ = data.withUnsafeMutableBytes {
+            SecRandomCopyBytes(kSecRandomDefault, length, $0.baseAddress!)
         }
-        
-        let key = SymmetricKey(data: keyPBKDF2)
-        
+        return data
+    }
+
+    private func decrypt(using key: SymmetricKey, iv: Data, data: Data) throws -> Data? {
         let nonce = try AES.GCM.Nonce(data: iv)
         let combined = nonce + data
         let sealedBox = try AES.GCM.SealedBox(combined: combined)

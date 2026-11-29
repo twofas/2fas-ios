@@ -22,7 +22,7 @@ import Common
 import Data
 
 protocol ImporterEnterPasswordModuleInteracting: AnyObject {
-    func openFile(with password: String) -> ImportFromFileTwoFASDecrypt
+    func openFile(with password: String, completion: @escaping (ImportFromFileTwoFASDecrypt) -> Void)
     func parseFile(with decryptedServices: ExchangeDataServices) -> (
         countNew: Int,
         countTotal: Int,
@@ -44,8 +44,8 @@ final class ImporterEnterPasswordModuleInteractor {
 }
 
 extension ImporterEnterPasswordModuleInteractor: ImporterEnterPasswordModuleInteracting {
-    func openFile(with password: String) -> ImportFromFileTwoFASDecrypt {
-        importInteractor.decryptTwoFAS(data, password: password)
+    func openFile(with password: String, completion: @escaping (ImportFromFileTwoFASDecrypt) -> Void) {
+        importInteractor.decryptTwoFAS(data, password: password, completion: completion)
     }
     
     func parseFile(with decryptedServices: ExchangeDataServices) -> (

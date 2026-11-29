@@ -38,6 +38,7 @@ final class ExporterPINPresenter {
         }
     }
 
+    private var isExporting = false
     private let textChangeTime: Int = 3
     private let timer = CancellableTimer()
 
@@ -76,8 +77,11 @@ extension ExporterPINPresenter: PINEntryPresenting {}
 
 private extension ExporterPINPresenter {
     func pinGathered() {
+        guard !isExporting else { return }
         if interactor.verifyCode(pin) {
+            isExporting = true
             interactor.export(with: password) { [weak self] url in
+                self?.isExporting = false
                 if let url {
                     self?.flowController.toExport(with: url)
                 } else {

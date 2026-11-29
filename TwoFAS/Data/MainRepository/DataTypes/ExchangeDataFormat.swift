@@ -19,6 +19,7 @@
 
 import Foundation
 import Common
+import Sync
 
 public enum ExchangeDataFormat {
     case twoFAS(ExchangeData)
@@ -46,6 +47,15 @@ extension ExchangeDataFormat {
             return exchangeData.servicesEncrypted != nil && exchangeData.reference != nil
         case .twoFASV34(let exchangeData):
             return exchangeData.servicesEncrypted != nil && exchangeData.reference != nil
+        }
+    }
+    
+    var kdf: ExchangeKDFParameters? {
+        switch self {
+        case .twoFAS:
+            return nil
+        case .twoFASV34(let exchangeData):
+            return exchangeData.kdf
         }
     }
     

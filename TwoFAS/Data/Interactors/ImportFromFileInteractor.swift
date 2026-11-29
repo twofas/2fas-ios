@@ -76,7 +76,11 @@ public protocol ImportFromFileInteracting: AnyObject {
     func parseContent(_ data: Data) -> ImportFromFileParsing?
     //
     func checkTwoFAS(_ data: ExchangeDataFormat) -> ImportFromFileTwoFASCheck
-    func decryptTwoFAS(_ data: ExchangeDataFormat, password: String) -> ImportFromFileTwoFASDecrypt
+    func decryptTwoFAS(
+        _ data: ExchangeDataFormat,
+        password: String,
+        completion: @escaping (ImportFromFileTwoFASDecrypt) -> Void
+    )
     func parseSectionsTwoFAS(_ data: ExchangeDataFormat) -> [CommonSectionData]
     func parseTwoFASServices(with services: ExchangeDataServices, sections: [CommonSectionData]) -> [ServiceData]
     //
@@ -128,8 +132,7 @@ extension ImportFromFileInteractor: ImportFromFileInteracting {
         Log("ImportFromFileInteractor - parseContent", module: .interactor)
         do {
             let services = try jsonDecoder.decode(ExchangeData2.self, from: data)
-            if services.schemaVersion == ExchangeConsts.schemaVersionV3 ||
-                services.schemaVersion == ExchangeConsts.schemaVersionV4 {
+            if services.schemaVersion >= ExchangeConsts.schemaVersionV3 {
                 return .twoFAS(.twoFASV34(services))
             }
         } catch {

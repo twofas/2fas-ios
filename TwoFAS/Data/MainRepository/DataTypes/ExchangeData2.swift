@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import Sync
 
 public struct ExchangeData2: Codable {
     public struct Service: Codable {
@@ -91,6 +92,7 @@ public struct ExchangeData2: Codable {
     public let appVersionName: String // "2.2.8"
     public let schemaVersion: Int // 3
     public let services: [Service]
+    public let kdf: ExchangeKDFParameters?
     public let servicesEncrypted: String?
     public let reference: String?
     public let groups: [Group]?

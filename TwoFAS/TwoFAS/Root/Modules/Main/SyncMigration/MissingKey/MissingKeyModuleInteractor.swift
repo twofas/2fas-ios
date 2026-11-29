@@ -26,6 +26,7 @@ protocol MissingKeyModuleInteracting: AnyObject {
     func eraseBackupAndCreateNewKeys(completion: @escaping (Bool) -> Void)
     /// - Parameter completion: `false` when the password isn't the one the iCloud backup is protected with.
     func recoverWithPassword(_ password: String, completion: @escaping (Bool) -> Void)
+    func promoteLocalSystemKey()
 }
 
 final class MissingKeyModuleInteractor {
@@ -53,5 +54,9 @@ extension MissingKeyModuleInteractor: MissingKeyModuleInteracting {
 
     func recoverWithPassword(_ password: String, completion: @escaping (Bool) -> Void) {
         syncMigrationInteractor.recoverMissingUserKey(password, completion: completion)
+    }
+
+    func promoteLocalSystemKey() {
+        _ = cloudBackup.promoteLocalSystemKey()
     }
 }

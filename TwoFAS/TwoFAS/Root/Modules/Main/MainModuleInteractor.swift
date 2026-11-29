@@ -32,6 +32,8 @@ protocol MainModuleInteracting: AnyObject {
 
     var showCantCreateEncryptionElements: (() -> Void)? { get set }
     var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
+    var usesLocalSystemKey: Bool { get }
 
     func switchCloudEncryptionToSystemKey()
     /// Reports the encryption problem the backup is stopped with now (if any) again
@@ -76,6 +78,7 @@ final class MainModuleInteractor {
 
     var showCantCreateEncryptionElements: (() -> Void)?
     var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)?
+    var showMissingSystemKey: (() -> Void)?
 
     var secretSyncError: ((String) -> Void)?
     
@@ -148,6 +151,7 @@ final class MainModuleInteractor {
             self?.showCantCreateEncryptionElements?()
         }
         syncMigrationInteractor.showMissingKey = { [weak self] error in self?.showMissingKey?(error) }
+        syncMigrationInteractor.showMissingSystemKey = { [weak self] in self?.showMissingSystemKey?() }
     }
 }
 
@@ -205,6 +209,10 @@ extension MainModuleInteractor: MainModuleInteracting {
 
     func enableBackup() {
         cloudBackupStateInteractor.enableBackup()
+    }
+
+    var usesLocalSystemKey: Bool {
+        cloudBackupStateInteractor.usesLocalSystemKey
     }
     
     func setNotificationGroupID() {

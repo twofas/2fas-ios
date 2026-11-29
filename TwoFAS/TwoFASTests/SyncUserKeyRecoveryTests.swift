@@ -188,6 +188,101 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         XCTAssertEqual(relaunched.decrypt(cloudReference), reference)
     }
 
+    func testChangeOfTheCloudToTheSystemKeyMakesTheStandInTheSystemKey() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let name = "SyncUserKeyRecoveryTests.\(UUID().uuidString)"
+        let device = makeDevice(named: name)
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+        XCTAssertTrue(device.usesLocalSystemKey)
+
+        device.setSystemKey(promotingLocalSystemKey: true)
+        let sealed = try XCTUnwrap(device.encryptionReference)
+
+        XCTAssertFalse(device.usesLocalSystemKey)
+        let keys = try XCTUnwrap(device.exportKeys())
+        let other = makeDevice()
+        XCTAssertEqual(
+            other.importKeys(
+                salt: keys.salt,
+                systemKey: keys.systemKey,
+                cloudReference: sealed,
+                cloudEncryption: .system
+            ),
+            .imported
+        )
+        XCTAssertEqual(other.decrypt(sealed), reference)
+
+        let relaunched = makeDevice(named: name)
+        XCTAssertFalse(relaunched.usesLocalSystemKey)
+        XCTAssertEqual(relaunched.encryptionType, .system)
+        XCTAssertEqual(relaunched.decrypt(sealed), reference)
+    }
+
+    func testSwitchingThisDeviceToTheSystemKeyKeepsTheStandInOnTheDevice() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let name = "SyncUserKeyRecoveryTests.\(UUID().uuidString)"
+        let device = makeDevice(named: name)
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+
+        device.setSystemKey()
+
+        XCTAssertTrue(device.usesLocalSystemKey)
+        XCTAssertNil(device.exportKeys())
+        let relaunched = makeDevice(named: name)
+        XCTAssertTrue(relaunched.usesLocalSystemKey)
+        XCTAssertNil(relaunched.exportKeys())
+    }
+
+    func testPurgeKeepsTheStandInOnTheDevice() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let device = makeDevice()
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+
+        device.purge()
+
+        XCTAssertEqual(device.encryptionType, .system)
+        XCTAssertTrue(device.usesLocalSystemKey)
+        XCTAssertNil(device.exportKeys())
+    }
+
+    func testRelaunchWithoutTheUsedKeyKeepsTheStandInOnTheDevice() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let name = "SyncUserKeyRecoveryTests.\(UUID().uuidString)"
+        let device = makeDevice(named: name)
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removeObject(forKey: "io.twofas.usedKeyKey")
+        defaults.removeObject(forKey: "io.twofas.userKeyKey")
+
+        let relaunched = makeDevice(named: name)
+
+        XCTAssertEqual(relaunched.encryptionType, .system)
+        XCTAssertTrue(relaunched.usesLocalSystemKey)
+        XCTAssertNil(relaunched.exportKeys())
+    }
+
+    func testPromotedStandInIsTheSystemKeyAndStillOpensTheUsersKey() throws {
+        let cloud = try makeProtectedCloud(password: "correct horse")
+        let name = "SyncUserKeyRecoveryTests.\(UUID().uuidString)"
+        let device = makeDevice(named: name)
+        device.cloudEncryptionInfoFetched(cloud.info)
+        XCTAssertTrue(device.recoverUserKey(password: "correct horse", cloudReference: cloud.reference))
+
+        XCTAssertTrue(device.promoteLocalSystemKey())
+        XCTAssertFalse(device.promoteLocalSystemKey())
+
+        XCTAssertFalse(device.usesLocalSystemKey)
+        XCTAssertNotNil(device.exportKeys())
+        let relaunched = makeDevice(named: name)
+        XCTAssertFalse(relaunched.usesLocalSystemKey)
+        XCTAssertEqual(relaunched.encryptionType, .user)
+        XCTAssertEqual(relaunched.decrypt(cloud.reference), reference)
+    }
+
     // MARK: - Deriving off the main thread
 
     func testPasswordIsVerifiedOffTheMainThread() throws {

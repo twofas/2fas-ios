@@ -235,6 +235,167 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
     }
 
+    // MARK: - A device with only a stand-in system key
+
+    func testVaultOfTheSystemKeyStopsADeviceThatHasOnlyAStandIn() throws {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        let phoneKeys = try XCTUnwrap(phone.encryptionHandler.exportKeys())
+        let operations = cloud.operations.count
+
+        let tablet = makeDeviceWithItsOwnKeychain("tablet")
+        try giveOnlyAStandInSystemKey(to: tablet)
+        tablet.addService("BBBB")
+
+        XCTAssertEqual(synchronizeOnce(tablet), .stopped("encryption error missingSystemKey"))
+        XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
+        XCTAssertTrue(tablet.encryptionHandler.usesLocalSystemKey)
+        XCTAssertNil(tablet.encryptionHandler.exportKeys())
+        XCTAssertEqual(phone.encryptionHandler.exportKeys()?.systemKey, phoneKeys.systemKey)
+    }
+
+    func testKnownVaultOfTheSystemKeyStopsADeviceLeftWithOnlyAStandIn() throws {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        let keys = try XCTUnwrap(phone.encryptionHandler.exportKeys())
+        let tablet = makeDeviceWithItsOwnKeychain("tablet")
+        XCTAssertEqual(tablet.encryptionHandler.importKeys(salt: keys.salt, systemKey: keys.systemKey), .imported)
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+        XCTAssertEqual(tablet.secrets, ["AAAA"])
+        let operations = cloud.operations.count
+
+        tablet.encryptionHandler.removeSystemEncryptionElements()
+        try giveOnlyAStandInSystemKey(to: tablet)
+        tablet.addService("BBBB")
+
+        XCTAssertEqual(synchronizeOnce(tablet), .stopped("encryption error missingSystemKey"))
+        XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
+        XCTAssertTrue(tablet.encryptionHandler.usesLocalSystemKey)
+        XCTAssertNil(tablet.encryptionHandler.exportKeys())
+    }
+
+    func testPasswordWithoutTheSystemKeyAsksForItOnceTheBackupIsOn() throws {
+        let tablet = makeDeviceWithItsOwnKeychain("tablet")
+        let protected = try passwordProtectedCloud(password: "correct horse")
+        tablet.encryptionHandler.cloudEncryptionInfoFetched(protected.info)
+        let migration = makeMigrationHandler(for: tablet, cloudReference: protected.reference)
+        var enabled = 0
+        var asked = 0
+        migration.enable = { enabled += 1 }
+        migration.showMissingSystemKey = { asked += 1 }
+
+        XCTAssertTrue(recoverMissingUserKey("correct horse", with: migration))
+        XCTAssertTrue(tablet.encryptionHandler.usesLocalSystemKey)
+        XCTAssertEqual(asked, 0)
+        migration.cloudStateChange(.enabled(sync: .synced))
+
+        XCTAssertEqual(enabled, 1)
+        XCTAssertEqual(asked, 1)
+        XCTAssertTrue(tablet.encryptionHandler.usesLocalSystemKey, "The stand-in stays on the device")
+        XCTAssertNil(tablet.encryptionHandler.exportKeys())
+
+        migration.cloudStateChange(.enabled(sync: .synced))
+        XCTAssertEqual(asked, 1, "Asked once")
+    }
+
+    func testPasswordWithTheSystemKeyDoesNotAskForIt() throws {
+        let phone = makeDevice("phone")
+        guard case .success = phone.encryptionHandler.create() else {
+            throw XCTSkip("The keychain isn't available in this run")
+        }
+        phone.encryptionHandler.setUserPassword("correct horse")
+        let info = phone.encryptionHandler.cloudEncryptionInfo(cached: .empty)
+        let reference = try XCTUnwrap(phone.encryptionHandler.encryptionReference)
+        let tablet = makeDevice("tablet")
+        tablet.encryptionHandler.initialize()
+        tablet.encryptionHandler.cloudEncryptionInfoFetched(info)
+        let migration = makeMigrationHandler(for: tablet, cloudReference: reference)
+        var enabled = 0
+        var asked = 0
+        migration.enable = { enabled += 1 }
+        migration.showMissingSystemKey = { asked += 1 }
+
+        XCTAssertTrue(recoverMissingUserKey("correct horse", with: migration))
+        migration.cloudStateChange(.enabled(sync: .synced))
+
+        XCTAssertFalse(tablet.encryptionHandler.usesLocalSystemKey)
+        XCTAssertEqual(enabled, 1)
+        XCTAssertEqual(asked, 0)
+    }
+
+    private func makeDeviceWithItsOwnKeychain(_ name: String) -> SyncTestDevice {
+        let device = SyncTestDevice(name: name, cloud: cloud, keychainService: "\(keychainService).\(name)")
+        device.turnBackupOn()
+        devices.append(device)
+        return device
+    }
+
+    private func passwordProtectedCloud(password: String) throws -> (info: SyncCloudEncryptionInfo, reference: Data) {
+        let name = "SyncEngineTests.passwordCloud.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)! // swiftlint:disable:this force_unwrapping
+        let owner = SyncEncryptionHandler(
+            reference: Data("reference".utf8),
+            localEncryptionKeyData: Data(count: 32),
+            keychainService: name,
+            userDefaults: defaults
+        )
+        owner.initialize()
+        defer {
+            owner.removeSystemEncryptionElements()
+            UserDefaults.standard.removePersistentDomain(forName: name)
+        }
+        guard case .success = owner.create() else { throw XCTSkip("The keychain isn't available in this run") }
+        owner.setUserPassword(password)
+        return (owner.cloudEncryptionInfo(cached: .empty), try XCTUnwrap(owner.encryptionReference))
+    }
+
+    private func giveOnlyAStandInSystemKey(to device: SyncTestDevice) throws {
+        let protected = try passwordProtectedCloud(password: "correct horse")
+        device.encryptionHandler.cloudEncryptionInfoFetched(protected.info)
+        XCTAssertTrue(device.encryptionHandler.recoverUserKey(
+            password: "correct horse",
+            cloudReference: protected.reference
+        ))
+        XCTAssertTrue(device.encryptionHandler.usesLocalSystemKey)
+        device.encryptionHandler.setSystemKey()
+        XCTAssertEqual(device.encryptionHandler.encryptionType, .system)
+    }
+
+    private func makeMigrationHandler(for device: SyncTestDevice, cloudReference: Data) -> SyncMigrationHandler {
+        let migration = SyncMigrationHandler(
+            migrationHandler: MigrationHandler(zoneManager: device.zoneManager, cloudProbe: FixedProbe()),
+            reencryptionHandler: device.makeReencryptionHandler(),
+            syncEncryptionHandler: device.encryptionHandler
+        )
+        migration.cloudEncryptionReference = { cloudReference }
+        migration.restart = {}
+        return migration
+    }
+
+    private func recoverMissingUserKey(_ password: String, with migration: SyncMigrationHandler) -> Bool {
+        let done = expectation(description: "the password was checked")
+        var recovered = false
+        migration.recoverMissingUserKey(password) {
+            recovered = $0
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        return recovered
+    }
+
+    private func synchronizeOnce(_ device: SyncTestDevice) -> SyncTestDevice.Outcome? {
+        let stopped = expectation(description: "the sync ends")
+        var outcome: SyncTestDevice.Outcome?
+        device.synchronize {
+            outcome = $0
+            stopped.fulfill()
+        }
+        wait(for: [stopped], timeout: 30)
+        return outcome
+    }
+
     // MARK: - A change of the password
 
     /// More records than one operation takes: the change of the key is sent in several, and the app may be

@@ -100,7 +100,7 @@ private extension ImportKeysFlowController {
             }
         }
         pickerDelegate = delegate
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item])
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item], asCopy: true)
         picker.delegate = delegate
         picker.allowsMultipleSelection = false
         vc.present(picker, animated: true)

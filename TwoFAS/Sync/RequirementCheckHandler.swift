@@ -61,6 +61,14 @@ extension RequirementCheckHandler: RequirementCheckHandling {
                         encryptionError?(.cantCreateEncryptionElements)
                         return true
                     }
+                } else if lacksSystemKey(of: Info.Encryption(rawValue: info.encryption)) {
+                    Log(
+                        "RequirementCheckHandler - STOP: the vault uses the system key, this device has only a local "
+                        + "stand-in",
+                        module: .cloudSync
+                    )
+                    encryptionError?(.missingSystemKey)
+                    return true
                 } else {
                     if encryptionHandler.encryptionType.rawValue == info.encryption {
                         if !encryptionHandler.hasCompleteEncryptionElements {
@@ -123,7 +131,8 @@ extension RequirementCheckHandler: RequirementCheckHandling {
                 + "\(infoHandler.metadata != nil), migrating: \(migrationPending))",
                 module: .cloudSync
             )
-            if infoHandler.metadata != nil, !encryptionHandler.hasCompleteEncryptionElements {
+            if infoHandler.metadata != nil,
+               !encryptionHandler.hasCompleteEncryptionElements || lacksSystemKey(of: infoHandler.encryptionType) {
                 Log("RequirementCheckHandler - STOP: the keys of the known vault are missing", module: .cloudSync)
                 encryptionError?(missingKeysOfKnownVault)
                 return true
@@ -149,6 +158,10 @@ extension RequirementCheckHandler: RequirementCheckHandling {
         encryptionHandler.encryptionReference
     }
     
+    private func lacksSystemKey(of encryption: Info.Encryption?) -> Bool {
+        encryption == .system && encryptionHandler.usesLocalSystemKey
+    }
+
     private var missingKeysOfKnownVault: EncryptionError {
         guard infoHandler.encryptionType == .user else { return .missingSystemKey }
         return encryptionHandler.hasSystemEncryptionElements ? .missingUserKey : .missingAllKeys

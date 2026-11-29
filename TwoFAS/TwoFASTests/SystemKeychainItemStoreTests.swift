@@ -55,7 +55,7 @@ final class SystemKeychainItemStoreTests: XCTestCase {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Config.keychain,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: account as String,
             kSecReturnAttributes as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]

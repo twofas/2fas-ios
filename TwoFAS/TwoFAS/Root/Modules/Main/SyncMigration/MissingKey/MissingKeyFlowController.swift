@@ -30,6 +30,7 @@ protocol MissingKeyFlowControllerParent: AnyObject {
 protocol MissingKeyFlowControlling: AnyObject {
     func toImportKeys()
     func toClearBackupConfirmation(confirm: @escaping () -> Void)
+    func toCreateSystemKeyConfirmation(confirm: @escaping () -> Void)
     func toClearBackupFailed()
     func resolve()
     func close()
@@ -38,21 +39,23 @@ protocol MissingKeyFlowControlling: AnyObject {
 final class MissingKeyFlowController: FlowController {
     private weak var parent: MissingKeyFlowControllerParent?
     private var importKeysFlow: ImportKeysFlowController?
+    private var kind: MissingKeyKind = .localSystemKey
 
     static func present(
         on viewController: UIViewController,
         parent: MissingKeyFlowControllerParent,
-        encryptionError: CloudState.NotAvailableReason.EncryptionError
+        kind: MissingKeyKind
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
         hosting.view.backgroundColor = AppColor.backgroundsPrimary.uiColor
         let flowController = MissingKeyFlowController(viewController: hosting)
         flowController.parent = parent
+        flowController.kind = kind
         let interactor = ModuleInteractorFactory.shared.missingKeyModuleInteractor()
         let presenter = MissingKeyPresenter(
             flowController: flowController,
             interactor: interactor,
-            encryptionError: encryptionError
+            kind: kind
         )
         hosting.rootView = AnyView(MissingKeyView(presenter: presenter))
 
@@ -81,6 +84,18 @@ extension MissingKeyFlowController: MissingKeyFlowControlling {
         vc.present(alert, animated: true)
     }
 
+    func toCreateSystemKeyConfirmation(confirm: @escaping () -> Void) {
+        guard let vc = _viewController else { return }
+        let alert = UIAlertController(
+            title: T.Backup.missingKeyCreateConfirmTitle,
+            message: T.Backup.missingKeyCreateConfirmMsg,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: T.Commons.cancel, style: .cancel))
+        alert.addAction(UIAlertAction(title: T.Backup.missingKeyCreateAction, style: .destructive) { _ in confirm() })
+        vc.present(alert, animated: true)
+    }
+
     func toClearBackupFailed() {
         guard let vc = _viewController else { return }
         let alert = UIAlertController(
@@ -93,7 +108,10 @@ extension MissingKeyFlowController: MissingKeyFlowControlling {
     }
 
     func resolve() {
-        parent?.missingKeyResolved()
+        switch kind {
+        case .encryptionError: parent?.missingKeyResolved()
+        case .localSystemKey: parent?.missingKeyClose()
+        }
     }
 
     func close() {
@@ -105,7 +123,7 @@ extension MissingKeyFlowController: ImportKeysFlowControllerParent {
     func importKeysDidFinish(success: Bool) {
         importKeysFlow = nil
         if success {
-            parent?.missingKeyResolved()
+            resolve()
         }
     }
 

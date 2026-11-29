@@ -52,6 +52,9 @@ protocol MainFlowControlling: AnyObject {
     /// - Returns: `false` when it couldn't be shown now – something else is presented.
     @discardableResult
     func toMissingKey(_ error: CloudState.NotAvailableReason.EncryptionError) -> Bool
+    /// - Returns: `false` when it couldn't be shown now – something else is presented.
+    @discardableResult
+    func toMissingSystemKey() -> Bool
 }
 
 enum SyncAlerts {
@@ -269,14 +272,23 @@ extension MainFlowController: MainFlowControlling {
     @discardableResult
     func toMissingKey(_ error: CloudState.NotAvailableReason.EncryptionError) -> Bool {
         guard viewController.presentedViewController == nil else { return false }
-        MissingKeyFlowController.present(on: viewController, parent: self, encryptionError: error)
+        MissingKeyFlowController.present(on: viewController, parent: self, kind: .encryptionError(error))
+        return true
+    }
+
+    @discardableResult
+    func toMissingSystemKey() -> Bool {
+        guard viewController.presentedViewController == nil else { return false }
+        MissingKeyFlowController.present(on: viewController, parent: self, kind: .localSystemKey)
         return true
     }
 }
 
 extension MainFlowController: MissingKeyFlowControllerParent {
     func missingKeyClose() {
-        _viewController.dismiss(animated: true)
+        _viewController.dismiss(animated: true) { [weak self] in
+            self?.viewController.presenter.handleMissingSystemKeyPending()
+        }
     }
 
     func missingKeyResolved() {
@@ -296,7 +308,9 @@ extension MainFlowController: SyncMigrationToNewestVersionFlowControllerParent {
 extension MainFlowController: EncryptedByUserPasswordSyncFlowControllerParent {
     func closeEncryptedByUser() {
         syncMigrationHandler = nil
-        _viewController.dismiss(animated: true)
+        _viewController.dismiss(animated: true) { [weak self] in
+            self?.viewController.presenter.handleMissingSystemKeyPending()
+        }
     }
 }
 

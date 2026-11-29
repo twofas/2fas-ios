@@ -20,6 +20,11 @@
 import Foundation
 import Common
 
+enum MissingKeyKind {
+    case encryptionError(CloudState.NotAvailableReason.EncryptionError)
+    case localSystemKey
+}
+
 final class MissingKeyPresenter: ObservableObject {
     @Published var isWorking = false
     /// The step where the backup password is entered
@@ -40,33 +45,55 @@ final class MissingKeyPresenter: ObservableObject {
 
     private let flowController: MissingKeyFlowControlling
     private let interactor: MissingKeyModuleInteracting
-    private let encryptionError: CloudState.NotAvailableReason.EncryptionError
+    private let kind: MissingKeyKind
 
     var title: String {
-        switch encryptionError {
-        case .missingSystemKey: T.Backup.missingKeyTitleSystem
-        case .missingUserKey: T.Backup.missingKeyTitleUser
-        case .missingAllKeys: T.Backup.missingKeyTitleAll
-        case .cantCreateEncryptionElements: T.Backup.errorCantCreateKeys
-        case .unreadableRecords: T.Backup.errorUnreadableRecords
+        switch kind {
+        case .encryptionError(.missingSystemKey): T.Backup.missingKeyTitleSystem
+        case .encryptionError(.missingUserKey): T.Backup.missingKeyTitleUser
+        case .encryptionError(.missingAllKeys): T.Backup.missingKeyTitleAll
+        case .encryptionError(.cantCreateEncryptionElements): T.Backup.errorCantCreateKeys
+        case .encryptionError(.unreadableRecords): T.Backup.errorUnreadableRecords
+        case .localSystemKey: T.Backup.missingKeyTitleLocalSystem
+        }
+    }
+
+    var message: String? {
+        switch kind {
+        case .encryptionError: nil
+        case .localSystemKey: T.Backup.missingKeyLocalSystemMsg
         }
     }
 
     var canEnterPassword: Bool {
-        switch encryptionError {
-        case .missingUserKey, .missingAllKeys: true
-        case .missingSystemKey, .cantCreateEncryptionElements, .unreadableRecords: false
+        switch kind {
+        case .encryptionError(.missingUserKey), .encryptionError(.missingAllKeys): true
+        case .encryptionError, .localSystemKey: false
+        }
+    }
+
+    var canClearBackup: Bool {
+        switch kind {
+        case .encryptionError(.missingAllKeys), .localSystemKey: false
+        case .encryptionError: true
+        }
+    }
+
+    var canCreateSystemKey: Bool {
+        switch kind {
+        case .localSystemKey: true
+        case .encryptionError: false
         }
     }
 
     init(
         flowController: MissingKeyFlowControlling,
         interactor: MissingKeyModuleInteracting,
-        encryptionError: CloudState.NotAvailableReason.EncryptionError
+        kind: MissingKeyKind
     ) {
         self.flowController = flowController
         self.interactor = interactor
-        self.encryptionError = encryptionError
+        self.kind = kind
     }
 }
 
@@ -94,6 +121,14 @@ extension MissingKeyPresenter {
             } else {
                 isPasswordWrong = true
             }
+        }
+    }
+
+    func onCreateSystemKey() {
+        flowController.toCreateSystemKeyConfirmation { [weak self] in
+            guard let self else { return }
+            interactor.promoteLocalSystemKey()
+            flowController.resolve()
         }
     }
 

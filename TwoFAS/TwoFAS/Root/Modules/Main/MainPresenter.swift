@@ -31,6 +31,7 @@ final class MainPresenter {
     /// The encryption problems of the backup the user has seen in this launch. The sync reports a problem every
     /// time it stops on it; the screen is shown once.
     private var presentedEncryptionErrors: [CloudState.NotAvailableReason.EncryptionError] = []
+    private var isMissingSystemKeyPending = false
 
     init(flowController: MainFlowControlling, interactor: MainModuleInteracting) {
         self.flowController = flowController
@@ -65,6 +66,10 @@ final class MainPresenter {
         }
         interactor.showMissingKey = { [weak self] error in
             self?.presentEncryptionError(error)
+        }
+        interactor.showMissingSystemKey = { [weak self] in
+            self?.isMissingSystemKeyPending = true
+            self?.handleMissingSystemKeyPending()
         }
     }
     
@@ -158,6 +163,18 @@ final class MainPresenter {
         // When the problem comes back, it's a new one
         presentedEncryptionErrors = []
         interactor.enableBackup()
+        handleMissingSystemKeyPending()
+    }
+
+    func handleMissingSystemKeyPending() {
+        guard isMissingSystemKeyPending, !interactor.isAppLocked else { return }
+        guard interactor.usesLocalSystemKey else {
+            isMissingSystemKeyPending = false
+            return
+        }
+        if flowController.toMissingSystemKey() {
+            isMissingSystemKeyPending = false
+        }
     }
 }
 
@@ -204,6 +221,7 @@ private extension MainPresenter {
                 // The backup works again or was turned off since – what it wanted to show doesn't apply
                 flowController.dropPendingSyncScreen()
             }
+            handleMissingSystemKeyPending()
         }
     }
 

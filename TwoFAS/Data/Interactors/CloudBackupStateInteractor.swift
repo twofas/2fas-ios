@@ -57,6 +57,8 @@ public protocol CloudBackupStateInteracting: AnyObject {
     func reloadKeys()
     func debugDisableAndForgetAll()
     func createEncryptionElements()
+    var usesLocalSystemKey: Bool { get }
+    func promoteLocalSystemKey() -> Bool
 
     var allServicesRemovedPending: Bool { get }
     func markAllServicesRemovedAsPending()
@@ -206,6 +208,14 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
 
     func createEncryptionElements() {
         mainRepository.cloudCreateEncryptionElements()
+    }
+
+    var usesLocalSystemKey: Bool {
+        mainRepository.cloudUsesLocalSystemKey
+    }
+
+    func promoteLocalSystemKey() -> Bool {
+        mainRepository.cloudPromoteLocalSystemKey()
     }
 
     var allServicesRemovedPending: Bool {

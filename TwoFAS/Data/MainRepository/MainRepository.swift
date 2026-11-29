@@ -177,6 +177,7 @@ protocol MainRepository: AnyObject {
     var cloudShowiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var cloudShowiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var cloudShowNeverVersionOfiCloud: (() -> Void)? { get set }
+    var cloudShowMissingSystemKey: (() -> Void)? { get set }
     var cloudCurrentEncryption: CloudEncryptionType? { get }
     func cloudChangePassword(_ password: String)
     func cloudSetMissingUserPassword(_ password: String)
@@ -192,6 +193,8 @@ protocol MainRepository: AnyObject {
     func cloudReloadKeys()
     func cloudDebugDisableAndForgetAll()
     func cloudCreateEncryptionElements()
+    var cloudUsesLocalSystemKey: Bool { get }
+    func cloudPromoteLocalSystemKey() -> Bool
 
     // MARK: - Import
     var fileURL: URL? { get set }

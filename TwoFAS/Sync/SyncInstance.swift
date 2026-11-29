@@ -240,6 +240,17 @@ public enum SyncInstance {
         }
     }
     
+    public static var usesLocalSystemKey: Bool {
+        syncEncryptionHandler.usesLocalSystemKey
+    }
+
+    @discardableResult
+    public static func promoteLocalSystemKey() -> Bool {
+        guard syncEncryptionHandler.promoteLocalSystemKey() else { return false }
+        cloudHandler.synchronize()
+        return true
+    }
+
     public static func exportKeys() -> (salt: Data, systemKey: Data)? {
         syncEncryptionHandler.exportKeys()
     }

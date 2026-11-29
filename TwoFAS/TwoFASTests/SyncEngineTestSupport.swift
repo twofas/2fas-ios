@@ -274,7 +274,7 @@ final class FakeCloudKit: CloudKitSyncing {
     }
 }
 
-private final class FixedProbe: CloudProbing {
+final class FixedProbe: CloudProbing {
     func checkForVaults(completion: @escaping (Result<[VaultVersion], Error>) -> Void) {
         completion(.success([.v4]))
     }

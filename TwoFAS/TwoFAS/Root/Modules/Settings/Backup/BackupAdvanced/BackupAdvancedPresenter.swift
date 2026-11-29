@@ -54,7 +54,9 @@ final class BackupAdvancedPresenter {
                 switch result {
                 case .success(let url):
                     self.flowController.toExportKeys(url: url)
-                case .failure(let error):
+                case .failure(.noKeys):
+                    self.flowController.toKeysError(T.Backup.errorMissingSystemKey)
+                case .failure(.fileWriteError(let error)):
                     self.flowController.toKeysError(error.localizedDescription)
                 }
             }

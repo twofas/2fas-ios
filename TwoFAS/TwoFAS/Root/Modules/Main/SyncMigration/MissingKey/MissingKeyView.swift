@@ -66,6 +66,15 @@ struct MissingKeyView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let message = presenter.message {
+                    Text(message)
+                        .textStyle(.body)
+                        .foregroundStyle(.labelsSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(spacing: .L) {
@@ -95,14 +104,27 @@ struct MissingKeyView: View {
                     }
                 )
 
-                TFInstructionCard(
-                    icon: .delete,
-                    title: T.Backup.missingKeyClearTitle,
-                    description: T.Backup.missingKeyClearMsg,
-                    secondaryButton: TFInstructionCardButton(title: T.Backup.missingKeyClearAction) {
-                        presenter.onClearBackup()
-                    }
-                )
+                if presenter.canCreateSystemKey {
+                    TFInstructionCard(
+                        icon: .key,
+                        title: T.Backup.missingKeyCreateTitle,
+                        description: T.Backup.missingKeyCreateMsg,
+                        secondaryButton: TFInstructionCardButton(title: T.Backup.missingKeyCreateAction) {
+                            presenter.onCreateSystemKey()
+                        }
+                    )
+                }
+
+                if presenter.canClearBackup {
+                    TFInstructionCard(
+                        icon: .delete,
+                        title: T.Backup.missingKeyClearTitle,
+                        description: T.Backup.missingKeyClearMsg,
+                        secondaryButton: TFInstructionCardButton(title: T.Backup.missingKeyClearAction) {
+                            presenter.onClearBackup()
+                        }
+                    )
+                }
             }
         }
     }

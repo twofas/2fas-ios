@@ -112,7 +112,7 @@ final class SyncEncryptionHandler {
             }
             cachedUsedKey = usedKeyValue
         }
-        
+
         cachedEncryptionReference = encrypt(reference)
         cachedPreviousRecordKey = localKeychain[data: previousRecordKeyKey].map { SymmetricKey(data: $0) }
         logState("initialized")
@@ -218,6 +218,16 @@ final class SyncEncryptionHandler {
         }
         localKeychain[data: localSystemKeyKey] = nil
         Log("SyncEncryptionHandler: the system key replaced the local stand-in", module: .cloudSync)
+    }
+    
+    @discardableResult
+    func promoteLocalSystemKey() -> Bool {
+        guard usesLocalSystemKey, let cachedSystemKey else { return false }
+        keychain[data: systemKeyKey] = cachedSystemKey.withUnsafeBytes { Data($0) }
+        localKeychain[data: localSystemKeyKey] = nil
+        usesLocalSystemKey = false
+        Log("SyncEncryptionHandler: the local stand-in became the system key", module: .cloudSync)
+        return true
     }
     
     private static func randomKeyData() -> Data? {
@@ -620,9 +630,12 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
         keyDidChange?()
     }
     
-    func setSystemKey() {
+    func setSystemKey(promotingLocalSystemKey: Bool = false) {
         // Opened with the key that is replaced now – the identifiers of the records stay the same
         _ = identifierKey
+        if promotingLocalSystemKey {
+            promoteLocalSystemKey()
+        }
         saveUserKey(nil)
         saveUserKeyParameters(nil)
         cachedUserKey = nil

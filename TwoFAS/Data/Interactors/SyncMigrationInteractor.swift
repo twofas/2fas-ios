@@ -25,6 +25,7 @@ public protocol SyncMigrationInteracting: AnyObject {
     var showiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var showiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
     
     var migrationEndedSuccessfuly: (() -> Void)? { get set }
     var reencryptionEndedSuccessfuly: (() -> Void)? { get set }
@@ -93,6 +94,14 @@ final class SyncMigrationInteractor {
         }
         set {
             mainRepository.cloudShowNeverVersionOfiCloud = newValue
+        }
+    }
+    var showMissingSystemKey: (() -> Void)? {
+        get {
+            mainRepository.cloudShowMissingSystemKey
+        }
+        set {
+            mainRepository.cloudShowMissingSystemKey = newValue
         }
     }
     

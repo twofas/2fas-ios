@@ -147,6 +147,15 @@ extension MainRepositoryImpl {
         }
     }
     
+    var cloudShowMissingSystemKey: (() -> Void)? {
+        get {
+            syncMigration.showMissingSystemKey
+        }
+        set {
+            syncMigration.showMissingSystemKey = newValue
+        }
+    }
+    
     func cloudChangePassword(_ password: String) {
         syncMigration.changePassword(password)
     }
@@ -214,5 +223,13 @@ extension MainRepositoryImpl {
 
     func cloudCreateEncryptionElements() {
         SyncInstance.createEncryptionElements()
+    }
+
+    var cloudUsesLocalSystemKey: Bool {
+        SyncInstance.usesLocalSystemKey
+    }
+
+    func cloudPromoteLocalSystemKey() -> Bool {
+        SyncInstance.promoteLocalSystemKey()
     }
 }

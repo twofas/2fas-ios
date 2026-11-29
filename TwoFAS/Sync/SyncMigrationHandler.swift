@@ -28,6 +28,7 @@ public protocol SyncMigrationHandling: AnyObject {
     var showiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var showiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
     var currentEncryption: CloudEncryptionType? { get }
     
     func changePassword(_ password: String)
@@ -57,6 +58,7 @@ final class SyncMigrationHandler {
     var showiCloudIsEncryptedByUser: (() -> Void)?
     var showiCloudIsEncryptedBySystem: (() -> Void)?
     var showNeverVersionOfiCloud: (() -> Void)?
+    var showMissingSystemKey: (() -> Void)?
     var synchronize: (() -> Void)?
     /// Syncs again after the backup was stopped on a key or a password: from a full fetch, with the local data
     /// logged as a first import. The stop cleared the log of changes – without it nothing local would be merged,
@@ -106,7 +108,7 @@ final class SyncMigrationHandler {
             switch passwordChangePending {
             case .system:
                 Log("SyncMigrationHandler: applying the change of the key – to the system key", module: .cloudSync)
-                self.syncEncryptionHandler.setSystemKey()
+                self.syncEncryptionHandler.setSystemKey(promotingLocalSystemKey: true)
             case .userKey(let key):
                 Log("SyncMigrationHandler: applying the change of the key – to a password", module: .cloudSync)
                 self.syncEncryptionHandler.setUserKey(key)
@@ -316,6 +318,10 @@ extension SyncMigrationHandler: SyncMigrationHandling {
                         Log("SyncMigrationHandler: synced with the given key – backup on", module: .cloudSync)
                         enable?()
                         enableIfSuccess = false
+                        if syncEncryptionHandler.usesLocalSystemKey {
+                            Log("SyncMigrationHandler: synced without the system key", module: .cloudSync)
+                            showMissingSystemKey?()
+                        }
                     }
                  }
             }

@@ -44,6 +44,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         Log("TrashingServiceInteractor - trashService", module: .interactor)
         mainRepository.trashService(serviceData)
         removeAuthRequests(for: serviceData.secret)
+        mainRepository.synchronizeBackup()
     }
     
     func untrashService(_ serviceData: ServiceData) {
@@ -68,6 +69,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         Log("TrashingServiceInteractor - deleteService for service data", module: .interactor)
         mainRepository.deleteService(serviceData)
         removeAuthRequests(for: serviceData.secret)
+        mainRepository.synchronizeBackup()
     }
     
     func deleteService(for secret: Secret) {
@@ -75,6 +77,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         guard let serviceData = mainRepository.trashedService(for: secret) else { return }
         mainRepository.deleteService(serviceData)
         removeAuthRequests(for: secret)
+        mainRepository.synchronizeBackup()
     }
 }
 

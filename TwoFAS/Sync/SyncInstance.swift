@@ -32,6 +32,8 @@ public enum SyncInstance {
     private static var syncMigrationHandler: SyncMigrationHandling!
     private static var watchPairHandler: WatchPairHandling!
     private static var syncEncryptionHandler: SyncEncryptionHandler!
+    /// The encryption reference and the kind of key of the cloud, as the Info record that was read last says
+    private static var cloudEncryption: (() -> (reference: Data?, type: Info.Encryption?))?
     
     /// - Parameter storageMigrationDeferred: The Storage stack was opened in memory because its migration was deferred
     ///   (`Storage.isMigrationDeferred`) – Sync doesn't run in this launch then.
@@ -68,12 +70,19 @@ public enum SyncInstance {
             zoneManager: zoneManager,
             syncEncryptionHandler: syncEncryptionHandler
         )
+        let deletionLogger = DeletionLogger(
+            logHandler: logHandler,
+            zoneManager: zoneManager,
+            syncEncryptionHandler: syncEncryptionHandler
+        )
         let commonItemHandler = CommonItemHandler(
             commonSectionHandler: commonSectionHandler,
             commonServiceHandler: commonServiceHandler,
             infoHandler: infoHandler,
             logHandler: logHandler,
-            zoneManager: zoneManager
+            zoneManager: zoneManager,
+            syncEncryptionHandler: syncEncryptionHandler,
+            deletionLogger: deletionLogger
         )
         
         let itemHandler = ItemHandler(
@@ -83,13 +92,13 @@ public enum SyncInstance {
             logHandler: logHandler,
             serviceRecordEncryptionHandler: serviceRecordEncryptionHandler,
             syncEncryptionHandler: syncEncryptionHandler,
-            zoneManager: zoneManager
+            zoneManager: zoneManager,
+            deletionHandler: DeletionCacheHandler(coreDataStack: coreDataStack)
         )
         let mergeHandler = MergeHandler(
             logHandler: logHandler,
             commonItemHandler: commonItemHandler,
             itemHandler: itemHandler,
-            cloudKit: cloudKit,
             zoneManager: zoneManager
         )
         let modificationQueue = ModificationQueue()
@@ -130,13 +139,24 @@ public enum SyncInstance {
                 storageMigrationDeferred: storageMigrationDeferred,
                 syncStack: coreDataStack
             ),
-            syncContext: coreDataStack.context
+            syncContext: coreDataStack.context,
+            infoHandler: infoHandler,
+            zoneManager: zoneManager,
+            syncEncryptionHandler: syncEncryptionHandler
         )
         let watchPairHandlerInstance = WatchPairHandler(
             syncEncryptionHandler: syncEncryptionHandler,
             infoHandler: infoHandler
         )
         syncEncryptionHandler.keyDidChange = { watchPairHandlerInstance.clearList() }
+        // The tickets of the paired watches made before they were sealed with the system key
+        syncHandler.willStartSealedVault = { watchPairHandlerInstance.resealTickets() }
+        let vaultRetirement = VaultRetirement()
+        syncHandler.retireOldVaults = { vaultRetirement.retireOldVaults() }
+        reencryptionHandler.sealedRecordsForReencryption = { [weak itemHandler, weak zoneManager] in
+            guard zoneManager?.usesSealedRecords == true else { return nil }
+            return itemHandler?.allSealedRecordsRecreated()
+        }
         
         let cloudAvailability = CloudAvailability(container: syncHandler.container)
         cloudHandler = CloudHandler(
@@ -165,15 +185,33 @@ public enum SyncInstance {
             syncMigrationHandlerInstance.cloudStateChange(cloudState)
         }, with: "syncMigrationHandler")
         syncMigrationHandlerInstance.synchronize = { syncHandler.synchronize() }
+        syncMigrationHandlerInstance.restart = {
+            syncHandler.firstStart()
+            if !syncHandler.synchronize() {
+                cloudHandler.syncCouldNotStart()
+            }
+        }
         syncMigrationHandlerInstance.enable = { cloudHandler.enable() }
         cloudHandler.purgeUserEncryptionKey = { syncEncryptionHandler.purge() }
-        cloudHandler.setSystemEncryption = { syncEncryptionHandler.setSystemKey() }
+        cloudHandler.setSystemEncryption = {
+            syncEncryptionHandler.setSystemKey()
+            syncEncryptionHandler.cloudEncryptionInfoFetched(.empty)
+            syncEncryptionHandler.finishKeyChange()
+        }
         syncEncryptionHandler.initialize()
+        // What the Info record carried when it was last fetched – the salt, the parameters and the identifier key
+        syncEncryptionHandler.cloudEncryptionInfoFetched(infoHandler.encryptionInfo)
         
+        syncMigrationHandlerInstance.cloudEncryptionReference = { [weak infoHandler] in
+            infoHandler?.encryptionReference
+        }
         syncMigrationHandler = syncMigrationHandlerInstance
-        logDataChangeImpl = LogDataChangeImpl(logHandler: logHandler)
+        logDataChangeImpl = LogDataChangeImpl(logHandler: logHandler, deletionLogger: deletionLogger)
         watchPairHandler = watchPairHandlerInstance
         Self.syncEncryptionHandler = syncEncryptionHandler
+        Self.cloudEncryption = { [weak infoHandler] in
+            (infoHandler?.encryptionReference, infoHandler?.encryptionType)
+        }
         
         if isStateResetPending {
             isStateResetPending = false
@@ -186,14 +224,54 @@ public enum SyncInstance {
     
     public static func debugReloadAllKeys() {
         syncEncryptionHandler.debugReloadAllKeys()
+        cloudHandler.synchronize()
+    }
+
+    public static func debugDisableAndForgetAll() {
+        cloudHandler.debugDisableAndClearState()
+        syncEncryptionHandler.debugReloadAllKeys()
+    }
+
+    @discardableResult
+    public static func createEncryptionElements() -> Bool {
+        switch syncEncryptionHandler.create() {
+        case .success: true
+        case .failure: false
+        }
     }
     
+    public static var backupEncryption: CloudEncryptionType? {
+        switch cloudEncryption?().type {
+        case .system: .system
+        case .user: .user
+        case nil: nil
+        }
+    }
+
+    public static var usesLocalSystemKey: Bool {
+        syncEncryptionHandler.usesLocalSystemKey
+    }
+
+    @discardableResult
+    public static func promoteLocalSystemKey() -> Bool {
+        guard syncEncryptionHandler.promoteLocalSystemKey() else { return false }
+        cloudHandler.synchronize()
+        return true
+    }
+
     public static func exportKeys() -> (salt: Data, systemKey: Data)? {
         syncEncryptionHandler.exportKeys()
     }
     
-    public static func importKeys(salt: Data, systemKey: Data, password: String?) {
-        syncEncryptionHandler.importKeys(salt: salt, systemKey: systemKey, password: password)
+    /// The keys are checked against what the Info record of the cloud says, when it was read already
+    public static func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
+        let cloud = cloudEncryption?()
+        return syncEncryptionHandler.importKeys(
+            salt: salt,
+            systemKey: systemKey,
+            cloudReference: cloud?.reference,
+            cloudEncryption: cloud?.type
+        )
     }
     
     public static func didReceiveRemoteNotification(

@@ -1,6 +1,6 @@
 //
 //  This file is part of the 2FAS iOS app (https://github.com/twofas/2fas-ios)
-//  Copyright © 2025 Two Factor Authentication Service, Inc.
+//  Copyright © 2023 Two Factor Authentication Service, Inc.
 //  Contributed by Zbigniew Cisiński. All rights reserved.
 //
 //  This program is free software: you can redistribute it and/or modify
@@ -17,18 +17,13 @@
 //  along with this program. If not, see <https://www.gnu.org/licenses/>
 //
 
-import CloudKit
+import Foundation
 
-final class MigrationHandlerWatchPlaceholder: MigrationHandling {
-    var clearCloudState: Callback?
-    var isMigratingToV3: Callback?
-    var setFirstStart: Callback?
-    var finishedMigratingToV3: Callback?
-    
-    var isMigrating: Bool { false }
-    var isMigratingInV1Zone: Bool { false }
-    
-    @MainActor
-    func checkIfMigrationNeeded() async {}
-    func migrateIfNeeded() -> Bool { false }
+/// What became of the keys of the iCloud backup imported from a file
+public enum CloudKeysImportResult: Equatable {
+    case imported
+    /// The file doesn't hold a salt and a key of the expected sizes
+    case invalidKeys
+    /// The keys (or the password with their salt) don't open the backup that is in the cloud
+    case doesNotOpenBackup
 }

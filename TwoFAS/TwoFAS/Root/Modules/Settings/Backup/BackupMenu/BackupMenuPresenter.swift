@@ -87,6 +87,9 @@ final class BackupMenuPresenter {
             flowController.toAdvanced()
         case .reloadKeys:
             interactor.reloadKeys()
+        case .disableAndForgetAll:
+            interactor.disableAndForgetAll()
+            reload()
         }
     }
 

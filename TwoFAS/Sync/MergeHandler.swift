@@ -28,29 +28,49 @@ import CommonWatch
 
 final class MergeHandler {
     private var timeOffset: Int = 0
+    /// See `SyncAccess`: only the services the cloud already has are sent, changed – nothing is created or deleted
+    var onlyUpdatesServices = SyncAccess.onlyUpdatesServices
 
     private let logHandler: LogHandler
     private let commonItemHandler: CommonItemHandler
     private let itemHandler: ItemHandler
-    private let cloudKit: CloudKit
     private let zoneManager: ZoneManaging
     
     init(
         logHandler: LogHandler,
         commonItemHandler: CommonItemHandler,
         itemHandler: ItemHandler,
-        cloudKit: CloudKit,
         zoneManager: ZoneManaging
     ) {
         self.logHandler = logHandler
         self.commonItemHandler = commonItemHandler
         self.itemHandler = itemHandler
-        self.cloudKit = cloudKit
         self.zoneManager = zoneManager
     }
 }
 
 extension MergeHandler {
+    func discardChangesNeverSent() {
+        guard onlyUpdatesServices else { return }
+        var discarded = 0
+        for (action, entries) in logHandler.listAllActions() {
+            for entry in entries where !(action == .modified && Self.isService(entry.kind)) {
+                logHandler.delete(identifiedBy: entry.entityID)
+                discarded += 1
+            }
+        }
+        if discarded > 0 {
+            Log("MergeHandler: \(discarded) changes that this device never sends were dropped", module: .cloudSync)
+        }
+    }
+    
+    private static func isService(_ kind: String) -> Bool {
+        switch RecordType(rawValue: kind) {
+        case .service1, .service2, .service3, .service4: true
+        default: false
+        }
+    }
+    
     var hasChanges: Bool {
         logHandler.countChanges() > 0
     }
@@ -60,6 +80,7 @@ extension MergeHandler {
         LogZoneStart()
         Log("MergeHandler: Starting sync", module: .cloudSync)
         
+        discardChangesNeverSent()
         let changes = logHandler.listAllActions()
         let current = commonItemHandler.getAllItems()
         
@@ -72,6 +93,12 @@ extension MergeHandler {
         if let deleted = changes[.deleted] {
             let deletedEntities: [EntityOfKind] = deleted.compactMap { item in
                 guard let type = RecordType(rawValue: item.kind) else { return nil }
+                // Only what the cloud has is removed from it. The record may be gone already – another device
+                // deleted the same item, or the record of a deletion is removed "in case there is one" whenever
+                // its item exists again – and asking the cloud to delete a record it doesn't have may fail the
+                // whole operation, again and again.
+                guard itemHandler.findItemForEntryID(item.entityID, type: type, in: currentCache) != nil
+                else { return nil }
                 return (entityID: item.entityID, type: type)
             }
             deleteRecordsIDs += itemHandler.findItemsRecordIDs(for: deletedEntities, zoneID: zoneManager.currentZoneID)
@@ -95,7 +122,9 @@ extension MergeHandler {
                         if dateOffsetet(for: newLogEntry) > cloudEntry.comparisionDate {
                             Log("MergeHandler: Creation: New entry newer than the cloud one", module: .cloudSync)
                             var list = listToSend[type] ?? []
-                            if currentEntry.index == cloudEntry.index {
+                            if type.isDeletion {
+                                replaceDeletion(newLogEntry.entityID, with: currentEntry.item, in: &list)
+                            } else if currentEntry.index == cloudEntry.index {
                                 Log("MergeHandler: Creation: Inserting in the same order", module: .cloudSync)
                                 list[cloudEntry.index] = currentEntry.item
                             } else {
@@ -133,13 +162,31 @@ extension MergeHandler {
                             Log("MergeHandler: Modification: Can't find modified entry in local database!", module: .cloudSync)
                             return
                         }
+                        if onlyUpdatesServices {
+                            guard let cloudService = cloudEntry.item as? ServiceData,
+                                  let localService = currentEntry.item as? ServiceData,
+                                  cloudService.tokenType == .hotp else { return }
+                            let counter = max(
+                                cloudService.counter ?? TokenType.hotpDefaultValue,
+                                localService.counter ?? TokenType.hotpDefaultValue
+                            )
+                            guard counter != cloudService.counter else { return }
+                            var updated = cloudService
+                            updated.updateCounter(counter)
+                            var list = listToSend[type] ?? []
+                            list[cloudEntry.index] = updated
+                            listToSend[type] = list
+                            return
+                        }
                         guard currentEntry != cloudEntry else {
                             Log("MergeHandler: Modification: Items already in place", module: .cloudSync)
                             return
                         }
                         if dateOffsetet(for: modifiedLogEntry) > cloudEntry.comparisionDate {
                             var list = listToSend[type] ?? []
-                            if currentEntry.index == cloudEntry.index {
+                            if type.isDeletion {
+                                replaceDeletion(modifiedLogEntry.entityID, with: currentEntry.item, in: &list)
+                            } else if currentEntry.index == cloudEntry.index {
                                 Log("MergeHandler: Modification: Item in place but overriding with local one", module: .cloudSync)
                                 list[cloudEntry.index] = currentEntry.item
                             } else {
@@ -162,10 +209,13 @@ extension MergeHandler {
             for (index, item) in items.enumerated() {
                 if let elementInCache = itemHandler.findItem(for: item, type: type, in: currentCache) {
                     Log("MergeHandler: Preparation: element in cache", module: .cloudSync)
-                    if index != elementInCache.index || !elementInCache.isEqual(to: item) {
+                    // The position of a deletion in its list says nothing – only what it holds counts
+                    let hasMoved = !type.isDeletion && index != elementInCache.index
+                    if hasMoved || !elementInCache.isEqual(to: item) {
                         Log("MergeHandler: Preparation: element has diffrent content or index. Creating from exisiting one", module: .cloudSync)
                         
-                        guard let record = itemHandler.record(for: type, item: item, modifiedData: current) else {
+                        let source = onlyUpdatesServices ? listToSend : current
+                        guard let record = itemHandler.record(for: type, item: item, modifiedData: source) else {
                             Log("MergeHandler: Preparation:MergeHandler: Preparation: element has diffrent content or index. Creating from exisiting one couldn't create record from exisiting service", module: .cloudSync)
                             continue
                         }
@@ -202,6 +252,16 @@ extension MergeHandler {
         return (recordIDsToDeleteOnServer: recordIDsToDeleteOnServer, recordsToModifyOnServer: recordsToModifyOnServer)
     }
     // swiftlint:enable line_length
+    
+    /// Puts `item` in the place of the deletion whose record is named `recordName`. Deletions aren't found by an
+    /// index – every one of them reports 0.
+    private func replaceDeletion(_ recordName: String, with item: Any, in list: inout [Any]) {
+        if let index = list.firstIndex(where: { ($0 as? SyncDeletion)?.recordName == recordName }) {
+            list[index] = item
+        } else {
+            list.append(item)
+        }
+    }
     
     func setTimeOffset(_ offset: Int) {
         timeOffset = offset

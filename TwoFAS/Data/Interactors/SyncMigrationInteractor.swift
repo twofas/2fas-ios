@@ -25,11 +25,15 @@ public protocol SyncMigrationInteracting: AnyObject {
     var showiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var showiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
     
     var migrationEndedSuccessfuly: (() -> Void)? { get set }
     var reencryptionEndedSuccessfuly: (() -> Void)? { get set }
     var migrationError: ((CloudState.NotAvailableReason) -> Void)? { get set }
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)? { get set }
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)? { get set }
+
     var currentEncryption: CloudEncryptionType { get }
     var currentCloudState: CloudState { get }
     
@@ -37,6 +41,11 @@ public protocol SyncMigrationInteracting: AnyObject {
     func switchLocallyToUseSystemPassword()
     func migrateToSystemPassword()
     func setMissingUserPassword(_ password: String)
+    /// - Parameter completion: Called on the main thread; `false` when the password isn't the one the iCloud
+    ///   backup is encrypted with.
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
+    /// Reports the problem the sync is stopped with now (if any) again – for a screen that appears after it happened
+    func reportCurrentSyncProblem()
     
     /// The key of the password is derived off the main thread; `completion` is called on the main thread
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void)
@@ -87,6 +96,14 @@ final class SyncMigrationInteractor {
             mainRepository.cloudShowNeverVersionOfiCloud = newValue
         }
     }
+    var showMissingSystemKey: (() -> Void)? {
+        get {
+            mainRepository.cloudShowMissingSystemKey
+        }
+        set {
+            mainRepository.cloudShowMissingSystemKey = newValue
+        }
+    }
     
     var migrationEndedSuccessfuly: (() -> Void)? {
         get {
@@ -105,7 +122,10 @@ final class SyncMigrationInteractor {
         }
     }
     var migrationError: ((CloudState.NotAvailableReason) -> Void)?
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)?
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)?
+
     private let mainRepository: MainRepository
     private let notificationCenter: NotificationCenter
     
@@ -142,6 +162,16 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
         mainRepository.cloudSetMissingUserPassword(password)
     }
     
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void) {
+        mainRepository.cloudRecoverMissingUserKey(password, completion: completion)
+    }
+    
+    func reportCurrentSyncProblem() {
+        guard case .disabledNotAvailable(.encryptionError(let encryptionError)) = mainRepository.cloudCurrentState
+        else { return }
+        report(encryptionError)
+    }
+    
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void) {
         mainRepository.cloudVerifyUserPassword(password, completion: completion)
     }
@@ -149,8 +179,20 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
     @objc
     func syncStateChanged() {
         switch mainRepository.cloudCurrentState {
+        case .disabledNotAvailable(.encryptionError(let encryptionError)):
+            // Not an error of the migration – it has its own screen with what can be done about it
+            report(encryptionError)
         case .disabledNotAvailable(let reason): migrationError?(reason)
         default: break
+        }
+    }
+    
+    private func report(_ encryptionError: CloudState.NotAvailableReason.EncryptionError) {
+        switch encryptionError {
+        case .cantCreateEncryptionElements: showCantCreateEncryptionElements?()
+        // Which screen or alert it is, is decided where it's shown
+        case .missingSystemKey, .missingUserKey, .missingAllKeys, .unreadableRecords:
+            showMissingKey?(encryptionError)
         }
     }
 }

@@ -34,12 +34,16 @@ final class BackupSetPasswordModalInteractor {
     var syncFailure: ((CloudState.NotAvailableReason) -> Void)?
     
     private let syncMigrationInteractor: SyncMigrationInteracting
+    private let cloudBackup: CloudBackupStateInteracting
     private let notificationCenter: NotificationCenter
     
     private var applyingChanges = false
+    /// The password to set once the backup, which had stopped, is on and in sync again (a try after a failure)
+    private var passwordWaitingForBackup: String?
     
-    init(syncMigrationInteractor: SyncMigrationInteracting) {
+    init(syncMigrationInteractor: SyncMigrationInteracting, cloudBackup: CloudBackupStateInteracting) {
         self.syncMigrationInteractor = syncMigrationInteractor
+        self.cloudBackup = cloudBackup
         notificationCenter = .default
         notificationCenter.addObserver(
             self,
@@ -52,7 +56,29 @@ final class BackupSetPasswordModalInteractor {
 
 extension BackupSetPasswordModalInteractor: BackupSetPasswordModalInteracting {
     func setPassword(_ password: String) {
-        syncMigrationInteractor.changePassword(password)
+        switch syncMigrationInteractor.currentCloudState {
+        case .enabled:
+            syncMigrationInteractor.changePassword(password)
+        case .disabledAvailable:
+            setPasswordAfterTurningBackupOn(password)
+        case .disabledNotAvailable(let reason) where reason.isStopOfTheBackup:
+            setPasswordAfterTurningBackupOn(password)
+        case .disabledNotAvailable(let reason):
+            // iCloud isn't available – nothing would ever answer
+            applyingChanges = false
+            syncFailure?(reason)
+        case .unknown:
+            applyingChanges = false
+            syncFailure?(.other)
+        }
+    }
+    
+    /// A try after a failure: the backup stopped with it. It's turned on again first – the password is set by
+    /// the sync that follows the one that brings the backup back.
+    private func setPasswordAfterTurningBackupOn(_ password: String) {
+        Log("BackupSetPasswordModalInteractor - the backup is off, turning it on first", module: .interactor)
+        passwordWaitingForBackup = password
+        cloudBackup.enableBackup()
     }
     
     @objc
@@ -62,10 +88,17 @@ extension BackupSetPasswordModalInteractor: BackupSetPasswordModalInteracting {
         switch syncMigrationInteractor.currentCloudState {
         case .disabledNotAvailable(let reason):
             applyingChanges = false
+            passwordWaitingForBackup = nil
             syncFailure?(reason)
         case .enabled(let sync):
             switch sync {
             case .synced:
+                if let password = passwordWaitingForBackup {
+                    // The backup is back – now the password
+                    passwordWaitingForBackup = nil
+                    syncMigrationInteractor.changePassword(password)
+                    return
+                }
                 applyingChanges = false
                 syncSuccess?()
             default: break

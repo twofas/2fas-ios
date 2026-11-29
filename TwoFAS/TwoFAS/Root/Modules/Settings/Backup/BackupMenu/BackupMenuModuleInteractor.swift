@@ -37,12 +37,14 @@ protocol BackupMenuModuleInteracting: AnyObject {
     var reload: Callback? { get set }
     var iCloudState: CloudState { get }
     var encryptionTypeIsUser: Bool { get }
+    var backupEncryption: CloudEncryptionType? { get }
     
     func toggleBackup()
     
     var syncSuccessDate: Date? { get }
 
     func reloadKeys()
+    func disableAndForgetAll()
 
     var openBackupExportOnAppear: Bool { get }
     func setOpenBackupExportOnAppear(_ value: Bool)
@@ -100,6 +102,10 @@ extension BackupMenuModuleInteractor: BackupMenuModuleInteracting {
     var encryptionTypeIsUser: Bool {
         cloudBackup.encryptionTypeIsUser
     }
+
+    var backupEncryption: CloudEncryptionType? {
+        cloudBackup.backupEncryption
+    }
     
     var isBackupOn: Bool {
         cloudBackup.isBackupEnabled
@@ -136,6 +142,10 @@ extension BackupMenuModuleInteractor: BackupMenuModuleInteracting {
     func reloadKeys() {
         cloudBackup.disableBackup()
         cloudBackup.reloadKeys()
+    }
+
+    func disableAndForgetAll() {
+        cloudBackup.debugDisableAndForgetAll()
     }
 
     var openBackupExportOnAppear: Bool {

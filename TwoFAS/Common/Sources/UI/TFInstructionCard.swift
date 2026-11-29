@@ -26,19 +26,26 @@ public enum TFInstructionCardIcon {
     case download
     case iCloudSync
     case link
+    case password
+    case delete
+    case key
 
     var icon: IconName {
         switch self {
         case .download: .arrowDownCircleFill
         case .iCloudSync: .arrowTrianglehead2ClockwiseRotate90IcloudFill
         case .link: .link
+        case .password: .lockIcloudFill
+        case .delete: .trashFill
+        case .key: .keyHorizontalFill
         }
     }
 
     var color: AppColor {
         switch self {
-        case .download: .accentsBlue
+        case .download, .password: .accentsBlue
         case .iCloudSync, .link: .accentsGreen
+        case .delete, .key: .accentsBrand
         }
     }
 }

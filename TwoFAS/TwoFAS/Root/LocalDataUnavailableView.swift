@@ -81,8 +81,8 @@ struct LocalDataUnavailableView: View {
                 }
             }
         }
-        .background(AppColor.backgroundsPrimary)
         .minimumBottomSpacing()
+        .background(AppColor.backgroundsPrimary)
         .alert(T.Storage.resetConfirmTitle, isPresented: $isResetConfirmationPresented) {
             Button(T.Commons.cancel, role: .cancel) {}
             Button(T.Storage.resetConfirmAction, role: .destructive) {

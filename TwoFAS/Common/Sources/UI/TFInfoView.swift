@@ -67,7 +67,7 @@ public struct TFInfoView<VButtons: View>: View {
                 .frame(maxWidth: .infinity, alignment: .bottom)
             }
         }
-        .background(background)
         .minimumBottomSpacing()
+        .background(background)
     }
 }

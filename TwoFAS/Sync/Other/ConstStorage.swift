@@ -27,8 +27,9 @@ enum ConstStorage {
     private static let KeyNotificationsInitiated = "KeyNotificationsInitiated"
     private static let KeyUsername = "KeyCloudUsername"
     private static let KeyCloudEnabled = "KeyCloudEnabled"
-    private static let KeyCloudMigratedToV3 = "KeyCloudMigratedToV3"
     private static let KeySyncResetRequired = "KeySyncResetRequired"
+    private static let KeyCloudMigratedToV4 = "KeyCloudMigratedToV4"
+    private static let KeyOldVaultsRetirementPending = "KeyOldVaultsRetirementPending"
     
     private static let userDefaults = UserDefaults.standard
     
@@ -117,10 +118,20 @@ enum ConstStorage {
         }
     }
     
-    static var cloudMigratedToV3: Bool {
-        get { userDefaults.bool(forKey: KeyCloudMigratedToV3) }
+    static var cloudMigratedToV4: Bool {
+        get { userDefaults.bool(forKey: KeyCloudMigratedToV4) }
         set {
-            userDefaults.set(newValue, forKey: KeyCloudMigratedToV3)
+            userDefaults.set(newValue, forKey: KeyCloudMigratedToV4)
+            userDefaults.synchronize()
+        }
+    }
+    
+    /// This device migrated the data to the current vault and didn't finish retiring the older ones yet. Only
+    /// the device that did the migration retires them: it's the one that knows the data is in the current vault.
+    static var oldVaultsRetirementPending: Bool {
+        get { userDefaults.bool(forKey: KeyOldVaultsRetirementPending) }
+        set {
+            userDefaults.set(newValue, forKey: KeyOldVaultsRetirementPending)
             userDefaults.synchronize()
         }
     }

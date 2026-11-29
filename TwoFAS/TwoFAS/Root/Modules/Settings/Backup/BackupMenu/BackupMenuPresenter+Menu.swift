@@ -30,7 +30,15 @@ extension BackupMenuPresenter {
                 }
                 return "-"
             }()
-            footer.append("\n\n\(T.Backup.state) \(state)\n\(T.backupSettingsSyncTitle): \(dateStr)")
+            let encryption: String = switch interactor.backupEncryption {
+            case .system: T.Backup.encryptionSystemKey
+            case .user: T.Backup.encryptionPassword
+            case nil: "-"
+            }
+            footer.append(
+                "\n\n\(T.Backup.state) \(state)\n\(T.Backup.encryption) \(encryption)"
+                + "\n\(T.backupSettingsSyncTitle): \(dateStr)"
+            )
         }
         
         var mainCells: [BackupMenuCell] = [
@@ -119,6 +127,9 @@ extension BackupMenuPresenter {
         
         #if DEV
             advancedSection.cells.append(.init(title: "[DEBUG] Reload Keys", action: .reloadKeys))
+            advancedSection.cells.append(
+                .init(title: "[DEBUG] Disable Sync & Forget All", action: .disableAndForgetAll)
+            )
         #endif
         menu.append(advancedSection)
                 

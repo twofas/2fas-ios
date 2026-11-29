@@ -420,13 +420,29 @@ final class ModuleInteractorFactory {
             cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "")
         )
     }
+
+    func missingKeyModuleInteractor() -> MissingKeyModuleInteracting {
+        MissingKeyModuleInteractor(
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: ""),
+            syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor()
+        )
+    }
+
+    func importKeysModuleInteractor() -> ImportKeysModuleInteracting {
+        ImportKeysModuleInteractor(
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "")
+        )
+    }
     
     func manageWatchModuleInteractor() -> ManageWatchModuleInteracting {
         ManageWatchModuleInteractor(manageWatch: InteractorFactory.shared.watchPairingInteractor())
     }
     
     func backupSetPasswordModuleInteractor() -> BackupSetPasswordModalInteracting {
-        BackupSetPasswordModalInteractor(syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor())
+        BackupSetPasswordModalInteractor(
+            syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor(),
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "BackupSetPassword")
+        )
     }
     
     func backupManageEncryptionModuleInteractor() -> BackupManageEncryptionModuleInteracting {

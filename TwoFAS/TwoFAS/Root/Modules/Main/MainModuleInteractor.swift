@@ -29,9 +29,19 @@ protocol MainModuleInteracting: AnyObject {
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
     var migrationEndedSuccessfuly: (() -> Void)? { get set }
     var migrationError: ((CloudState.NotAvailableReason) -> Void)? { get set }
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)? { get set }
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
+    var usesLocalSystemKey: Bool { get }
+
     func switchCloudEncryptionToSystemKey()
-    
+    /// Reports the encryption problem the backup is stopped with now (if any) again
+    func reportCurrentSyncProblem()
+    /// The backup is stopped now on something only the user can do something about (a password, a key, …)
+    var isBackupStopped: Bool { get }
+    func enableBackup()
+
     var secretSyncError: ((String) -> Void)? { get set }
     var isAppLocked: Bool { get }
     var isBrowserExtensionAllowed: Bool { get }
@@ -65,7 +75,11 @@ final class MainModuleInteractor {
     var showNeverVersionOfiCloud: (() -> Void)?
     var migrationEndedSuccessfuly: (() -> Void)?
     var migrationError: ((CloudState.NotAvailableReason) -> Void)?
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)?
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)?
+    var showMissingSystemKey: (() -> Void)?
+
     var secretSyncError: ((String) -> Void)?
     
     var isAppLocked: Bool {
@@ -133,6 +147,11 @@ final class MainModuleInteractor {
             self?.migrationEndedSuccessfuly?() // common method
         }
         syncMigrationInteractor.migrationError = { [weak self] error in self?.migrationError?(error) }
+        syncMigrationInteractor.showCantCreateEncryptionElements = { [weak self] in
+            self?.showCantCreateEncryptionElements?()
+        }
+        syncMigrationInteractor.showMissingKey = { [weak self] error in self?.showMissingKey?(error) }
+        syncMigrationInteractor.showMissingSystemKey = { [weak self] in self?.showMissingSystemKey?() }
     }
 }
 
@@ -177,6 +196,23 @@ extension MainModuleInteractor: MainModuleInteracting {
 
     func switchCloudEncryptionToSystemKey() {
         syncMigrationInteractor.switchLocallyToUseSystemPassword()
+    }
+
+    func reportCurrentSyncProblem() {
+        syncMigrationInteractor.reportCurrentSyncProblem()
+    }
+    
+    var isBackupStopped: Bool {
+        guard case .disabledNotAvailable(let reason) = syncMigrationInteractor.currentCloudState else { return false }
+        return reason.isStopOfTheBackup
+    }
+
+    func enableBackup() {
+        cloudBackupStateInteractor.enableBackup()
+    }
+
+    var usesLocalSystemKey: Bool {
+        cloudBackupStateInteractor.usesLocalSystemKey
     }
     
     func setNotificationGroupID() {

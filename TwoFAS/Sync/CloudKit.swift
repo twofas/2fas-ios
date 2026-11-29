@@ -27,7 +27,40 @@ import CommonWatch
 import WatchKit
 #endif
 
-final class CloudKit {
+/// What the sync needs from the cloud: the changes of the current zone since the last time, and a way to save
+/// and delete records in it. `CloudKit` talks to iCloud; the tests of the sync use a stand-in.
+///
+/// Every callback is called on the main thread.
+protocol CloudKitSyncing: AnyObject {
+    /// The records that were deleted in the cloud – before `fetchFinishedSuccessfuly`
+    var deletedEntries: CloudKit.DeletedEntries? { get set }
+    /// The records that were created or changed in the cloud – before `fetchFinishedSuccessfuly`
+    var updatedEntries: CloudKit.UpdatedEntries? { get set }
+    /// What is cached can't be trusted any more – everything is fetched again
+    var deleteAllEntries: Callback? { get set }
+    
+    var quotaExceeded: Callback? { get set }
+    var userDisablediCloud: Callback? { get set }
+    var useriCloudProblem: Callback? { get set }
+    var userLoggedOut: Callback? { get set }
+    var resetStack: Callback? { get set }
+    var abortSync: Callback? { get set }
+    
+    var fetchFinishedSuccessfuly: Callback? { get set }
+    var changesSavedSuccessfuly: Callback? { get set }
+    
+    var container: CKContainer! { get }
+    
+    func initialize()
+    /// Fetches what changed in the current zone
+    func cloudSync()
+    /// One operation: all of it is applied or none
+    func modifyRecord(recordsToSave: [CKRecord]?, recordIDsToDelete: [CKRecord.ID]?)
+    func clear()
+    func resetTokens()
+}
+
+final class CloudKit: CloudKitSyncing {
     typealias DeletedEntries = ([(name: String, type: String)]) -> Void
     typealias UpdatedEntries = ([CKRecord]) -> Void
     typealias OtherError = (Error) -> Void
@@ -56,7 +89,13 @@ final class CloudKit {
     private var database: CKDatabase!
     private(set) var container: CKContainer!
     
+    /// Identifies the retry that is waiting. `nil` – none, or it was called off.
+    private var scheduledRetry: UUID?
     private var zoneUpdated = false
+    /// The fetch of the zone's changes ended with an error (see `recordZoneFetchResultBlock`)
+    private var zoneFetchFailed = false
+    /// An error nothing is known about is tried again after this long (doubled with every retry in a row)
+    private static let unknownErrorRetry: TimeInterval = 30
     private var changedRecords: [CKRecord] = []
     private var deletedRecords: [DeletedItem] = []
     
@@ -89,9 +128,17 @@ final class CloudKit {
     
     /// On `stateQueue`
     private func startSync() {
+        scheduledRetry = nil
         collectedActions = []
         zoneUpdated = false
         syncTokenHandler.prepare()
+        Log(
+            "CloudKit - starting with zone \(zoneManager.currentZoneID.zoneName). Zone created: "
+            + "\(ConstStorage.zoneInitiated), subscribed: \(ConstStorage.notificationsInitiated), database "
+            + "token: \(ConstStorage.databaseChangeToken != nil), zone token: "
+            + "\(ConstStorage.zoneChangeToken != nil), retries in a row: \(consecutiveRetries)",
+            module: .cloudSync
+        )
         
         creatingCustomZone { [weak self] in
             self?.subscribeToChanges { [weak self] in
@@ -104,6 +151,11 @@ final class CloudKit {
     
     private func creatingCustomZone(continueOperation: @escaping ContinueOperation) {
         Log("CloudKit - entering zone creation", module: .cloudSync)
+        guard !SyncAccess.onlyUpdatesServices else {
+            // A vault that isn't there is simply empty for this device – it's never created by it
+            continueOperation()
+            return
+        }
         guard !ConstStorage.zoneInitiated else { continueOperation(); return }
         Log("CloudKit - creating zone", module: .cloudSync)
         
@@ -257,6 +309,7 @@ final class CloudKit {
         
         Log("CloudKit - clearing record changes", module: .cloudSync)
         clearRecordChanges()
+        zoneFetchFailed = false
         
         // swiftlint:disable line_length
         Log(
@@ -306,14 +359,17 @@ final class CloudKit {
             self?.stateQueue.async { [weak self] in
                 Log("CloudKit - recordZoneFetchResultBlock", module: .cloudSync)
                 switch result {
+                // The result of the zone is only noted here. What to do about an error is decided once, when
+                // the whole operation ends (`fetchRecordZoneChangesResultBlock`) – decided here as well, an
+                // error was handled twice: two purges, two retries running side by side, or a fetch that went
+                // on over a cache that had just been purged.
                 case .success((let serverChangeToken, _, _)):
                     Log("CloudKit - recordZoneFetchResultBlock - success", module: .cloudSync)
-                    self?.handleOperationResult(error: nil) { [weak self] in
-                        self?.recordZoneTokenUpdated(serverChangeToken)
-                    }
+                    self?.recordZoneTokenUpdated(serverChangeToken)
                 case .failure(let error):
                     Log("CloudKit - recordZoneFetchResultBlock - error: \(error)", module: .cloudSync)
-                    self?.handleOperationResult(error: error)
+                    self?.zoneFetchFailed = true
+                    self?.savePartialOperationError(error)
                 }
             }
         }
@@ -323,6 +379,11 @@ final class CloudKit {
                 switch result {
                 case .success:
                     Log("CloudKit - fetchRecordZoneChangesResultBlock - success", module: .cloudSync)
+                    if let self, zoneFetchFailed, collectedActions.isEmpty {
+                        // The zone wasn't read and nothing says what to do about it: never taken for a fetch
+                        // that brought nothing
+                        collectedActions.append(.retry(after: Self.unknownErrorRetry))
+                    }
                     self?.handleOperationResult(error: nil) { [weak self] in
                         self?.finishedFetchingZoneChange()
                     }
@@ -344,6 +405,15 @@ final class CloudKit {
     
     /// On `stateQueue`
     private func startModifyingRecords(recordsToSave: [CKRecord]?, recordIDsToDelete: [CKRecord.ID]?) {
+        // The last line of defence: `MergeHandler` never asks for a deletion on such a device
+        if SyncAccess.onlyUpdatesServices, recordIDsToDelete?.isEmpty == false {
+            Log(
+                "CloudKit - deletions asked for on a device that never deletes. Dropped",
+                module: .cloudSync,
+                severity: .error
+            )
+        }
+        let recordIDsToDelete = SyncAccess.onlyUpdatesServices ? nil : recordIDsToDelete
         Log(
             "CloudKit - modifyRecord \(recordsToSave?.count ?? 0), \(recordIDsToDelete?.count ?? 0)",
             module: .cloudSync
@@ -415,8 +485,13 @@ final class CloudKit {
             guard let self else { return }
             clearRecordChanges()
             collectedActions = []
+            scheduledRetry = nil
             cancelOperation()
         }
+    }
+    
+    func resetTokens() {
+        syncTokenHandler.clearZone()
     }
     
     /// On `stateQueue`
@@ -471,6 +546,12 @@ final class CloudKit {
         }
     }
     
+    /// An operation this class cancelled itself (`clear()`, a fetch that ended in the background)
+    private static func isCancellation(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == CKErrorDomain && error.code == CKError.Code.operationCancelled.rawValue
+    }
+    
     private func handleOperationResult(error: Error?, next: Callback? = nil) {
         Log("CloudKit - handleOperationResult: \(String(describing: error))", module: .cloudSync)
         if error == nil && collectedActions.isEmpty {
@@ -483,6 +564,12 @@ final class CloudKit {
         }
         guard let mostImportant = collectedActions.sortedByImportance.last else {
             collectedActions = []
+            if let error, !Self.isCancellation(error) {
+                // An error with nothing to do about it would end the chain here, with the sync left as "in
+                // progress" – no other could start until the backup is turned off or the app started again
+                retryAction(backedOff(Self.unknownErrorRetry))
+                return
+            }
             next?()
             return
         }
@@ -630,7 +717,15 @@ final class CloudKit {
     
     private func retryAction(_ retryIn: TimeInterval = 2.0) {
         Log("CloudKit - Preparing to retry sync in \(retryIn)", module: .cloudSync)
+        let retry = UUID()
+        scheduledRetry = retry
         stateQueue.asyncAfter(deadline: .now() + retryIn) {
+            // Called off by `clear()` (the backup was turned off) or replaced by a sync that started since –
+            // it would run a second chain of operations next to that one
+            guard self.scheduledRetry == retry else {
+                Log("CloudKit - Scheduled sync was called off", module: .cloudSync)
+                return
+            }
             Log("CloudKit - Scheduled sync -> syncing", module: .cloudSync)
             self.startSync()
         }

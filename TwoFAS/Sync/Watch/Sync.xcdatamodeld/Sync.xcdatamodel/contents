@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22757" systemVersion="23C71" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="DeletedSectionCacheEntity" representedClassName="DeletedSectionCacheEntity" syncable="YES">
+        <attribute name="deletedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="metadata" optional="YES" attributeType="Binary"/>
+        <attribute name="sectionID" attributeType="String"/>
+        <fetchIndex name="bySectionID">
+            <fetchIndexElement property="sectionID" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="DeletedServiceCacheEntity" representedClassName="DeletedServiceCacheEntity" syncable="YES">
+        <attribute name="deletedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="encryptedMetadata" optional="YES" attributeType="Binary"/>
+        <attribute name="identifier" attributeType="Binary"/>
+        <fetchIndex name="byIdentifier">
+            <fetchIndexElement property="identifier" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
     <entity name="LogEntity" representedClassName="LogEntity" syncable="YES">
         <attribute name="action" attributeType="String"/>
         <attribute name="date" attributeType="Date" usesScalarValueType="NO"/>

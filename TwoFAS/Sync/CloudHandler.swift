@@ -26,6 +26,14 @@ import CommonWatch
 
 public enum CloudCurrentState: Equatable {
     public enum NotAvailableReason: Equatable {
+        public enum EncryptionError: Equatable {
+            case cantCreateEncryptionElements
+            case missingSystemKey
+            case missingUserKey
+            case missingAllKeys
+            case unreadableRecords
+        }
+        
         case overQuota
         case disabledByUser
         case useriCloudProblem
@@ -35,6 +43,19 @@ public enum CloudCurrentState: Equatable {
         case incorrectService(serviceName: String)
         case cloudEncryptedUser
         case cloudEncryptedSystem
+        case encryptionError(encryptionError: EncryptionError)
+
+        /// The backup was stopped by something only the user can do something about (a missing key or password,
+        /// a newer version, a service that can't be saved) – unlike iCloud not being available. The reason stays
+        /// until the user turns the backup on (it's tried again) or off.
+        var isStopOfTheBackup: Bool {
+            switch self {
+            case .newerVersion, .incorrectService, .cloudEncryptedUser, .cloudEncryptedSystem, .encryptionError:
+                true
+            case .overQuota, .disabledByUser, .useriCloudProblem, .error, .other:
+                false
+            }
+        }
     }
     
     public enum Sync: Equatable {
@@ -72,6 +93,16 @@ public enum CloudCurrentState: Equatable {
                 return .disabledNotAvailable(reason: .cloudEncryptedUser)
             case .cloudEncryptedSystem:
                 return .disabledNotAvailable(reason: .cloudEncryptedSystem)
+            case .encryptionError(let encryptionError):
+                return .disabledNotAvailable(reason: .encryptionError(encryptionError: {
+                    switch encryptionError {
+                    case .cantCreateEncryptionElements: .cantCreateEncryptionElements
+                    case .missingSystemKey: .missingSystemKey
+                    case .missingUserKey: .missingUserKey
+                    case .missingAllKeys: .missingAllKeys
+                    case .unreadableRecords: .unreadableRecords
+                    }
+                }()))
             }
         case .disabledAvailable:
             return .disabledAvailable
@@ -116,6 +147,8 @@ public protocol CloudHandlerType: AnyObject {
     func setTimeOffset(_ offset: Int)
     func resetStateBeforeSync()
     func erase(completion: @escaping ResultCallback)
+    func syncCouldNotStart()
+    func debugDisableAndClearState()
 }
 
 final class CloudHandler: CloudHandlerType {
@@ -183,6 +216,12 @@ final class CloudHandler: CloudHandlerType {
         syncHandler.startedSync = { [weak self] in self?.startedSync() }
         syncHandler.finishedSync = { [weak self] in self?.finishedSync() }
         syncHandler.otherError = { [weak self] error in self?.otherError(error) }
+        syncHandler.unreadableRecordsFound = { [weak self] in
+            self?.encryptionError(.unreadableRecords)
+        }
+        syncHandler.identifierKeyUnavailable = { [weak self] in
+            self?.encryptionError(.cantCreateEncryptionElements)
+        }
         syncHandler.quotaExceeded = { [weak self] in self?.quotaError() }
         syncHandler.userDisabledCloud = { [weak self] in self?.disabledByUser() }
         syncHandler.useriCloudProblem = { [weak self] in self?.useriCloudProblem() }
@@ -193,6 +232,7 @@ final class CloudHandler: CloudHandlerType {
         
         requirementCheckHandler.newerVersion = { [weak self] in self?.newerVersionOfCloud() }
         requirementCheckHandler.cloudEncrypted = { [weak self] in self?.cloudIsEncrypted($0) }
+        requirementCheckHandler.encryptionError = { [weak self] in self?.encryptionError($0) }
     }
     
     func registerForStateChange(_ listener: @escaping CloudHandlerStateListener, with id: String) {
@@ -220,6 +260,10 @@ final class CloudHandler: CloudHandlerType {
             return
         }
         switch currentState {
+        case .disabledNotAvailable(let reason) where reason.isStopOfTheBackup:
+            // Checking whether iCloud is available says nothing about it – and would replace the reason with
+            // "turned off", as if the user had done it. It stays until the user turns the backup on or off.
+            Log("Cloud Handler -  the backup was stopped, not syncing", module: .cloudSync)
         case .unknown, .disabledNotAvailable:
             Log("Cloud Handler -  unknown state on synchronize", module: .cloudSync)
             checkState()
@@ -243,6 +287,14 @@ final class CloudHandler: CloudHandlerType {
             setEnabled()
             userToggledState?(true)
             sync()
+        case .disabledNotAvailable(let reason) where reason.isStopOfTheBackup:
+            // The backup was stopped (a missing key or password, a newer version, a service that can't be
+            // saved), not turned off, and the user did something about it: the sync checks again – and stops
+            // on the same reason if nothing changed
+            Log("Cloud Handler - enable after the backup was stopped - trying again", module: .cloudSync)
+            setEnabled()
+            userToggledState?(true)
+            sync()
         case .disabledNotAvailable:
             Log("Cloud Handler - Can't enable if cloud is not available", module: .cloudSync)
         case .unknown:
@@ -262,6 +314,14 @@ final class CloudHandler: CloudHandlerType {
             currentState = .disabledAvailable
         case .disabledAvailable:
             Log("Cloud Handler - Can't disable again!", module: .cloudSync)
+        case .disabledNotAvailable(let reason) where reason.isStopOfTheBackup || reason == .overQuota:
+            // Also with a full iCloud – the backup is still on then, only waiting for space
+            Log("Cloud Handler - the backup was stopped - turning it off", module: .cloudSync)
+            clearAll()
+            if notify {
+                userToggledState?(false)
+            }
+            currentState = .disabledAvailable
         case .disabledNotAvailable:
             Log("Cloud Handler - Can't disable not available", module: .cloudSync)
         }
@@ -278,9 +338,12 @@ final class CloudHandler: CloudHandlerType {
 #if os(watchOS)
         case .disabledNotAvailable(reason: .cloudEncryptedUser), .disabledNotAvailable(reason: .cloudEncryptedSystem):
             synchronize()
+            completionHandler(.noData)
 #endif
         default:
             Log("Cloud Handler - we have a notification but we're in a state \(currentState)", module: .cloudSync)
+            // The system has to hear that the push was handled, or it delivers the next ones less often
+            completionHandler(.noData)
             return
         }
     }
@@ -324,12 +387,32 @@ final class CloudHandler: CloudHandlerType {
         mergeHandler.setTimeOffset(offset)
     }
 
-    // MARK: - Erasing
+    func syncCouldNotStart() {
+        Log("Cloud Handler - the sync couldn't start", module: .cloudSync)
+        guard case .disabledNotAvailable = currentState else {
+            Log("Cloud Handler - state \(currentState) kept", module: .cloudSync)
+            return
+        }
+        currentState = .disabledNotAvailable(reason: .error(error: nil))
+    }
     
+    // MARK: - Erasing
+
+    func debugDisableAndClearState() {
+        Log("Cloud Handler - DEBUG disable and clear state", module: .cloudSync)
+        clearAll()
+        infoHandler.purge()
+        ConstStorage.clearZone()
+        currentState = .disabledAvailable
+    }
+
     func erase(completion: @escaping ResultCallback) {
         Log("Cloud Handler - erase", module: .cloudSync)
         isClearing = true
-        disable(notify: false)
+        // The sync stops while the cloud is erased. The backup itself is turned off only once that worked: an
+        // erase that failed leaves it as it was, with the key of the user's password.
+        let wasSyncing = isEnabled
+        syncHandler.clearCacheAndDisable()
         
         clearHandler.erase { [weak self] result in
             DispatchQueue.main.async {
@@ -337,13 +420,25 @@ final class CloudHandler: CloudHandlerType {
                 case .success:
                     Log("Cloud Handler - did erase", module: .cloudSync)
 
+                    self?.setDisabled()
+                    self?.cloudAvailability.clear()
+                    self?.currentState = .disabledAvailable
+                    self?.syncHandler.clearCacheAndDisable()
+                    self?.migrationHandler.restartAfterVaultWasRetired()
                     self?.setSystemEncryption?()
-                    ConstStorage.cloudMigratedToV3 = true
+                    // Every vault was erased – the next sync starts the current one clean
+                    ConstStorage.cloudMigratedToV4 = true
+                    ConstStorage.oldVaultsRetirementPending = false
                     
                     completion(.success(()))
                 case .failure(let error):
                     Log("Cloud Handler - error while erasing: \(error)", module: .cloudSync)
                     
+                    if wasSyncing {
+                        // Nothing was erased – the backup goes on, from a full fetch
+                        self?.syncHandler.firstStart()
+                        self?.sync()
+                    }
                     completion(.failure(error))
                 }
                 self?.isClearing = false
@@ -368,6 +463,8 @@ final class CloudHandler: CloudHandlerType {
                 currentState = .disabledAvailable
             }
         case .accountChanged:
+            // Also while the backup is off – it may be turned on with this account later
+            syncHandler.accountChanged()
             if isEnabled {
                 Log("Cloud Handler - account changed - clearing all, first start", module: .cloudSync)
                 clearCache()
@@ -377,7 +474,7 @@ final class CloudHandler: CloudHandlerType {
                 currentState = .disabledAvailable
             }
         case .error(let error):
-            otherError(error)
+            availabilityUnknown(error)
             
         case .notAvailable:
             clearAll()
@@ -410,10 +507,14 @@ final class CloudHandler: CloudHandlerType {
         syncHandler.firstStart()
     }
     
-    private func setDisabled() {
+    /// - Parameter purgingUserKey: `false` when the backup stops only until a missing key is brought back – the
+    ///   keys this device still has (and the list of paired watches) are what the user gets back to then.
+    private func setDisabled(purgingUserKey: Bool = true) {
         Log("Cloud Handler - Set Disabled", module: .cloudSync)
         ConstStorage.cloudEnabled = false
-        purgeUserEncryptionKey?()
+        if purgingUserKey {
+            purgeUserEncryptionKey?()
+        }
         notificationCenter.post(name: .clearSyncCompletedSuccessfuly, object: nil)
     }
     
@@ -475,6 +576,12 @@ final class CloudHandler: CloudHandlerType {
         currentState = .disabledNotAvailable(reason: .error(error: error))
     }
     
+    private func availabilityUnknown(_ error: NSError) {
+        Log("Cloud Handler - availability couldn't be checked: \(error.domain) \(error.code)", module: .cloudSync)
+        guard !isEnabled else { return }
+        currentState = .disabledNotAvailable(reason: .error(error: error))
+    }
+    
     private func incorrectService(serviceName: String) {
         Log("Cloud Handler - Incorrect Service Error", module: .cloudSync)
         clearAll()
@@ -489,13 +596,39 @@ final class CloudHandler: CloudHandlerType {
     
     private func cloudIsEncrypted(_ encryptionType: Info.Encryption?) {
         Log("Cloud Handler - cloud is encrypted", module: .cloudSync)
-        setDisabled()
+        // A cloud that went back to the system key: this device still uses the password, and that is what
+        // tells "switch to the system key" from "the system key is missing". The key of the password is
+        // dropped when the user switches.
+        setDisabled(purgingUserKey: encryptionType == .user)
         cloudAvailability.clear()
         switch encryptionType {
         case .system, .none:
             currentState = .disabledNotAvailable(reason: .cloudEncryptedSystem)
         case .user:
             currentState = .disabledNotAvailable(reason: .cloudEncryptedUser)
+        }
+    }
+    
+    private func encryptionError(_ error: EncryptionError) {
+        Log("Cloud Handler - encryption error", module: .cloudSync)
+        setDisabled(purgingUserKey: false)
+        cloudAvailability.clear()
+        switch error {
+        case .cantCreateEncryptionElements:
+            currentState =
+                .disabledNotAvailable(reason: .encryptionError(encryptionError: .cantCreateEncryptionElements))
+        case .missingSystemKey:
+            currentState =
+                .disabledNotAvailable(reason: .encryptionError(encryptionError: .missingSystemKey))
+        case .missingUserKey:
+            currentState =
+                .disabledNotAvailable(reason: .encryptionError(encryptionError: .missingUserKey))
+        case .missingAllKeys:
+            currentState =
+                .disabledNotAvailable(reason: .encryptionError(encryptionError: .missingAllKeys))
+        case .unreadableRecords:
+            currentState =
+                .disabledNotAvailable(reason: .encryptionError(encryptionError: .unreadableRecords))
         }
     }
 }

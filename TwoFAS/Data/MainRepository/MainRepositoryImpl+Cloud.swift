@@ -147,57 +147,12 @@ extension MainRepositoryImpl {
         }
     }
     
-    var cloudShowiCloudOverQuota: (() -> Void)? {
+    var cloudShowMissingSystemKey: (() -> Void)? {
         get {
-            syncMigration.showiCloudOverQuota
+            syncMigration.showMissingSystemKey
         }
         set {
-            syncMigration.showiCloudOverQuota = newValue
-        }
-    }
-    
-    var cloudShowMigrationGeneralError: (() -> Void)? {
-        get {
-            syncMigration.showMigrationGeneralError
-        }
-        set {
-            syncMigration.showMigrationGeneralError = newValue
-        }
-    }
-    
-    var cloudShowiCloudDisabledByUser: (() -> Void)? {
-        get {
-            syncMigration.showiCloudDisabledByUser
-        }
-        set {
-            syncMigration.showiCloudDisabledByUser = newValue
-        }
-    }
-    
-    var cloudShowiCloudUserProblem: (() -> Void)? {
-        get {
-            syncMigration.showiCloudUserProblem
-        }
-        set {
-            syncMigration.showiCloudUserProblem = newValue
-        }
-    }
-    
-    var cloudShowiCloudError: ((NSError?) -> Void)? {
-        get {
-            syncMigration.showiCloudError
-        }
-        set {
-            syncMigration.showiCloudError = newValue
-        }
-    }
-    
-    var cloudShowiCloudIncorrectService: ((String) -> Void)? {
-        get {
-            syncMigration.showiCloudIncorrectSerice
-        }
-        set {
-            syncMigration.showiCloudIncorrectSerice = newValue
+            syncMigration.showMissingSystemKey = newValue
         }
     }
     
@@ -217,8 +172,16 @@ extension MainRepositoryImpl {
         syncMigration.setMissingUserPassword(password)
     }
     
+    func cloudRecoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void) {
+        syncMigration.recoverMissingUserKey(password, completion: completion)
+    }
+    
     var cloudCurrentEncryption: CloudEncryptionType? {
         syncMigration.currentEncryption
+    }
+
+    var cloudBackupEncryption: CloudEncryptionType? {
+        SyncInstance.backupEncryption
     }
     
     func cloudVerifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void) {
@@ -231,8 +194,8 @@ extension MainRepositoryImpl {
         SyncInstance.exportKeys()
     }
     
-    func cloudImportKeys(salt: Data, systemKey: Data, password: String?) {
-        SyncInstance.importKeys(salt: salt, systemKey: systemKey, password: password)
+    func cloudImportKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
+        SyncInstance.importKeys(salt: salt, systemKey: systemKey)
     }
     
     func cloudPackKeys(salt: Data, systemKey: Data) -> Data? {
@@ -254,5 +217,23 @@ extension MainRepositoryImpl {
     
     func cloudReloadKeys() {
         SyncInstance.debugReloadAllKeys()
+    }
+
+    func cloudDebugDisableAndForgetAll() {
+        SyncInstance.debugDisableAndForgetAll()
+        userDefaultsRepository.saveSuccessSyncDate(nil)
+        userDefaultsRepository.clearAllServicesRemovedPending()
+    }
+
+    func cloudCreateEncryptionElements() {
+        SyncInstance.createEncryptionElements()
+    }
+
+    var cloudUsesLocalSystemKey: Bool {
+        SyncInstance.usesLocalSystemKey
+    }
+
+    func cloudPromoteLocalSystemKey() -> Bool {
+        SyncInstance.promoteLocalSystemKey()
     }
 }

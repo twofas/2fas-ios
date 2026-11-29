@@ -28,18 +28,17 @@ public protocol SyncMigrationHandling: AnyObject {
     var showiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var showiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
     var currentEncryption: CloudEncryptionType? { get }
-    var showiCloudOverQuota: (() -> Void)? { get set }
-    var showMigrationGeneralError: (() -> Void)? { get set }
-    var showiCloudDisabledByUser: (() -> Void)? { get set }
-    var showiCloudUserProblem: (() -> Void)? { get set }
-    var showiCloudError: ((NSError?) -> Void)? { get set }
-    var showiCloudIncorrectSerice: ((String) -> Void)? { get set }
     
     func changePassword(_ password: String)
     func migrateToSystemPassword()
     func switchLocallyToUseSystemPassword()
     func setMissingUserPassword(_ password: String)
+    /// Brings back the user's key from the password on a device that lost it (or never had it).
+    /// - Parameter completion: Called on the main thread; `false` when the password isn't the one the cloud is
+    ///   encrypted with.
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
     
     func verifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void)
 }
@@ -59,13 +58,12 @@ final class SyncMigrationHandler {
     var showiCloudIsEncryptedByUser: (() -> Void)?
     var showiCloudIsEncryptedBySystem: (() -> Void)?
     var showNeverVersionOfiCloud: (() -> Void)?
-    var showiCloudOverQuota: (() -> Void)?
-    var showMigrationGeneralError: (() -> Void)?
-    var showiCloudDisabledByUser: (() -> Void)?
-    var showiCloudUserProblem: (() -> Void)?
-    var showiCloudError: ((NSError?) -> Void)?
-    var showiCloudIncorrectSerice: ((String) -> Void)?
+    var showMissingSystemKey: (() -> Void)?
     var synchronize: (() -> Void)?
+    /// Syncs again after the backup was stopped on a key or a password: from a full fetch, with the local data
+    /// logged as a first import. The stop cleared the log of changes – without it nothing local would be merged,
+    /// and what only this device has would be taken for deleted.
+    var restart: (() -> Void)?
     var enable: (() -> Void)?
     
     var currentEncryption: CloudEncryptionType? {
@@ -75,9 +73,15 @@ final class SyncMigrationHandler {
         }
     }
     
+    /// The encryption reference of the Info record, as last fetched
+    var cloudEncryptionReference: (() -> Data?)?
+    
     private var canChangePassword = false
     private var passwordChangePending: SyncMigrationChangeType?
     private var isMigrating = false
+    /// The vault that was being migrated was retired by another device, which moved the data to the current one:
+    /// the migration is reported as ended once this device is in sync with it
+    private var reportsMigrationEndedAfterSync = false
     private var isReencrypting = false
     /// The key of a new password is being derived – the change of the password has started, but isn't pending yet
     private var isDerivingUserKey = false
@@ -99,10 +103,14 @@ final class SyncMigrationHandler {
         
         reencryptionHandler.isReencryptionPending = { [weak self] () -> Bool in
             guard let self, let passwordChangePending else { return false }
+            // The key that is replaced is kept until every record is sealed with the new one
+            self.syncEncryptionHandler.beginKeyChange()
             switch passwordChangePending {
             case .system:
-                self.syncEncryptionHandler.setSystemKey()
+                Log("SyncMigrationHandler: applying the change of the key – to the system key", module: .cloudSync)
+                self.syncEncryptionHandler.setSystemKey(promotingLocalSystemKey: true)
             case .userKey(let key):
+                Log("SyncMigrationHandler: applying the change of the key – to a password", module: .cloudSync)
                 self.syncEncryptionHandler.setUserKey(key)
             }
             self.passwordChangePending = nil
@@ -113,13 +121,25 @@ final class SyncMigrationHandler {
         }
         
         migrationHandler.isMigratingToV3 = { [weak self] in
+            Log("SyncMigrationHandler: migration started", module: .cloudSync)
             self?.isMigrating = true
             self?.showMigrationToNewestVersion?()
         }
         
         migrationHandler.finishedMigratingToV3 = { [weak self] in
+            Log("SyncMigrationHandler: migration finished", module: .cloudSync)
             self?.isMigrating = false
             self?.migrationEndedSuccessfuly?()
+        }
+        
+        migrationHandler.migrationAbandoned = { [weak self] dataIsInCurrentVault in
+            Log(
+                "SyncMigrationHandler: migration abandoned, data in the current vault: \(dataIsInCurrentVault)",
+                module: .cloudSync
+            )
+            self?.isMigrating = false
+            // The screen of the migration is still waiting for its result
+            self?.reportsMigrationEndedAfterSync = dataIsInCurrentVault
         }
     }
 }
@@ -127,60 +147,117 @@ final class SyncMigrationHandler {
 extension SyncMigrationHandler: SyncMigrationHandling {
     func changePassword(_ password: String) {
         guard passwordChangePending == nil, !isMigrating, !isReencrypting else {
+            logRefused("changePassword")
             return
         }
+        Log("SyncMigrationHandler: changePassword – deriving the key", module: .cloudSync)
         isReencrypting = true
         isDerivingUserKey = true
-        // Derived before the change is queued, off the main thread – the sync that applies it only swaps the keys
-        syncEncryptionHandler.deriveUserKey(for: password) { [weak self] key in
+        // Derived before the change is queued, off the main thread – the sync that applies it only swaps the keys.
+        // A new key never gets weaker parameters than the current ones.
+        syncEncryptionHandler.deriveUserKey(for: password, parameters: .current) { [weak self] key in
             guard let self else { return }
             isDerivingUserKey = false
+            // The backup stopped or was turned off while the key was derived – the change was dropped
+            guard isReencrypting else {
+                Log("SyncMigrationHandler: changePassword – dropped, the backup stopped meanwhile", module: .cloudSync)
+                return
+            }
             guard let key else {
                 Log("SyncMigrationHandler: Can't create user key!", module: .cloudSync, severity: .error)
                 isReencrypting = false
                 return
             }
             passwordChangePending = .userKey(key)
-            changePasswordOrQueue()
+            let started = changePasswordOrQueue()
+            Log("SyncMigrationHandler: changePassword – key derived, sync started: \(started)", module: .cloudSync)
         }
     }
     
     func migrateToSystemPassword() {
         guard passwordChangePending == nil, !isMigrating, !isReencrypting else {
+            logRefused("migrateToSystemPassword")
             return
         }
         isReencrypting = true
         passwordChangePending = .system
-        changePasswordOrQueue()
+        let started = changePasswordOrQueue()
+        Log("SyncMigrationHandler: migrateToSystemPassword – sync started: \(started)", module: .cloudSync)
     }
     
     func setMissingUserPassword(_ password: String) {
         guard isiCloudEncryptedByDifferentUserPass, !isDerivingUserKey else {
+            Log(
+                "SyncMigrationHandler: setMissingUserPassword refused – cloud asks for a password: "
+                + "\(isiCloudEncryptedByDifferentUserPass), deriving a key: \(isDerivingUserKey)",
+                module: .cloudSync,
+                severity: .error
+            )
             return
         }
+        Log("SyncMigrationHandler: setMissingUserPassword – checking the password", module: .cloudSync)
         isDerivingUserKey = true
-        syncEncryptionHandler.deriveUserKey(for: password) { [weak self] key in
+        let finish = { [weak self] in
             guard let self else { return }
+            Log("SyncMigrationHandler: setMissingUserPassword – syncing from scratch", module: .cloudSync)
             isDerivingUserKey = false
-            if let key {
-                syncEncryptionHandler.setUserKey(key)
-            } else {
-                Log("SyncMigrationHandler: Can't create user key!", module: .cloudSync, severity: .error)
-            }
             isiCloudEncryptedByDifferentUserPass = false
             enableIfSuccess = true
-            synchronize?()
+            restart?()
+        }
+        // The key the cloud is encrypted with: derived with the salt and the parameters of the cloud. Without
+        // them (an Info record from before they were stored) the key is derived the way it always was.
+        // Everything is derived off the main thread.
+        syncEncryptionHandler.recoverUserKey(
+            password: password,
+            cloudReference: cloudEncryptionReference?()
+        ) { [weak self] recovered in
+            guard let self, !recovered else {
+                finish()
+                return
+            }
+            // The sync decides: with a wrong password it stops on the same reason again
+            Log(
+                "SyncMigrationHandler: setMissingUserPassword – the password doesn't open the reference this "
+                + "device has, deriving the key with the current parameters",
+                module: .cloudSync
+            )
+            syncEncryptionHandler.deriveUserKey(for: password, parameters: .current) { [weak self] key in
+                if let key {
+                    self?.syncEncryptionHandler.setUserKey(key)
+                } else {
+                    Log("SyncMigrationHandler: Can't create user key!", module: .cloudSync, severity: .error)
+                }
+                finish()
+            }
+        }
+    }
+    
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void) {
+        syncEncryptionHandler.recoverUserKey(
+            password: password,
+            cloudReference: cloudEncryptionReference?()
+        ) { [weak self] recovered in
+            Log("SyncMigrationHandler: recoverMissingUserKey – recovered: \(recovered)", module: .cloudSync)
+            if recovered, let self {
+                isiCloudEncryptedByDifferentUserPass = false
+                enableIfSuccess = true
+                restart?()
+            }
+            completion(recovered)
         }
     }
     
     // locally user, but iCloud is using system
     func switchLocallyToUseSystemPassword() {
         guard passwordChangePending == nil, !isMigrating, !isReencrypting else {
+            logRefused("switchLocallyToUseSystemPassword")
             return
         }
+        Log("SyncMigrationHandler: switching this device to the system key", module: .cloudSync)
         syncEncryptionHandler.setSystemKey()
         enableIfSuccess = true
-        synchronize?()
+        restart?()
     }
     
     func cloudStateChange(_ state: CloudCurrentState) {
@@ -188,6 +265,19 @@ extension SyncMigrationHandler: SyncMigrationHandling {
         case .unknown:
             canChangePassword = false
         case .disabledNotAvailable(let reason):
+            // The failure is shown by whoever watches the state – nothing is left to report as a success
+            reportsMigrationEndedAfterSync = false
+            if enableIfSuccess {
+                // The sync that was started with a password or a key ended on something else: the backup isn't
+                // turned on by a later sync, and the password can be given again
+                Log("SyncMigrationHandler: the sync started with a password or a key stopped", module: .cloudSync)
+                enableIfSuccess = false
+                isiCloudEncryptedByDifferentUserPass = true
+            }
+            if reason != .overQuota {
+                // A change of the password that was waiting for a sync doesn't wait for a backup that stopped
+                dropPendingPasswordChange()
+            }
             switch reason {
             case .newerVersion:
                 canChangePassword = false
@@ -199,26 +289,15 @@ extension SyncMigrationHandler: SyncMigrationHandling {
             case .cloudEncryptedSystem:
                 canChangePassword = true
                 showiCloudIsEncryptedBySystem?()
-            case .overQuota:
+            case .overQuota, .disabledByUser, .useriCloudProblem, .error, .incorrectService, .encryptionError,
+                    .other:
+                // Shown by whoever watches the state itself (`SyncMigrationInteractor`, the Backup settings)
                 canChangePassword = false
-                showiCloudOverQuota?()
-            case .disabledByUser:
-                canChangePassword = false
-                showiCloudDisabledByUser?()
-            case .useriCloudProblem:
-                canChangePassword = false
-                showiCloudUserProblem?()
-            case .error(let error):
-                canChangePassword = false
-                showiCloudError?(error)
-            case .incorrectService(let serviceName):
-                canChangePassword = false
-                showiCloudIncorrectSerice?(serviceName)
-            default:
-                canChangePassword = false
-                showMigrationGeneralError?()
             }
         case .disabledAvailable:
+            reportsMigrationEndedAfterSync = false
+            enableIfSuccess = false
+            dropPendingPasswordChange()
             canChangePassword = false
         case .enabled(let sync):
             switch sync {
@@ -226,13 +305,23 @@ extension SyncMigrationHandler: SyncMigrationHandling {
                 canChangePassword = false
             case .synced:
                 canChangePassword = true
+                if reportsMigrationEndedAfterSync {
+                    Log("SyncMigrationHandler: in sync with the vault another device migrated", module: .cloudSync)
+                    reportsMigrationEndedAfterSync = false
+                    migrationEndedSuccessfuly?()
+                }
                 if passwordChangePending == nil && !isDerivingUserKey {
                     isReencrypting = false
                 }
                 if !changePasswordOrQueue() {
                     if enableIfSuccess {
+                        Log("SyncMigrationHandler: synced with the given key – backup on", module: .cloudSync)
                         enable?()
                         enableIfSuccess = false
+                        if syncEncryptionHandler.usesLocalSystemKey {
+                            Log("SyncMigrationHandler: synced without the system key", module: .cloudSync)
+                            showMissingSystemKey?()
+                        }
                     }
                  }
             }
@@ -245,6 +334,24 @@ extension SyncMigrationHandler: SyncMigrationHandling {
 }
 
 private extension SyncMigrationHandler {
+    func dropPendingPasswordChange() {
+        if passwordChangePending != nil {
+            Log("SyncMigrationHandler: a change of the key that was waiting was dropped", module: .cloudSync)
+        }
+        passwordChangePending = nil
+        isReencrypting = false
+    }
+    
+    /// Why nothing happened: the three things that hold a change of the key back
+    func logRefused(_ action: String) {
+        Log(
+            "SyncMigrationHandler: \(action) refused – change pending: \(passwordChangePending != nil), "
+            + "migrating: \(isMigrating), reencrypting: \(isReencrypting)",
+            module: .cloudSync,
+            severity: .error
+        )
+    }
+    
     @discardableResult
     func changePasswordOrQueue() -> Bool {
         guard canChangePassword, passwordChangePending != nil else {

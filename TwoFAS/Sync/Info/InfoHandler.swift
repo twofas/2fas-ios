@@ -19,13 +19,18 @@
 
 import Foundation
 import CloudKit
+#if os(iOS)
+import Common
+#elseif os(watchOS)
+import CommonWatch
+#endif
 
 final class InfoHandler {
     var allowedDevicesUpdated: (([String]) -> Void)?
     var allowedList: (() -> [String])?
     var allowedDevicesChanged: (() -> Bool)?
     
-    private let allowedDevicesNone = "none"
+    private let allowedDevicesNone = Info.noAllowedDevices
     
     private enum Keys: String, CaseIterable {
         case metadata
@@ -35,12 +40,21 @@ final class InfoHandler {
         case encryptionType
         case allowedDevices
         case enableWatch
+        case kdfSalt
+        case kdfParameters
+        case identifierKey
     }
-    private let userDefault = UserDefaults()
+    private let userDefault: UserDefaults
     private let syncEncryptionHandler: SyncEncryptionHandling
     private let zoneManager: ZoneManaging
     
-    init(zoneManager: ZoneManaging, syncEncryptionHandler: SyncEncryptionHandling) {
+    /// - Parameter userDefaults: Where what the Info record said is kept between launches.
+    init(
+        zoneManager: ZoneManaging,
+        syncEncryptionHandler: SyncEncryptionHandling,
+        userDefaults: UserDefaults = UserDefaults()
+    ) {
+        self.userDefault = userDefaults
         self.zoneManager = zoneManager
         self.syncEncryptionHandler = syncEncryptionHandler
     }
@@ -53,17 +67,28 @@ final class InfoHandler {
         saveEncryptionReference(record.encryptionReference ?? Data())
         saveEncryptionType(Info.Encryption(rawValue: record.encryption) ?? .system)
         saveModificationDate(record.modificationDate)
+        saveEncryptionInfo(record.encryptionInfo)
+        syncEncryptionHandler.cloudEncryptionInfoFetched(record.encryptionInfo)
         allowedDevicesUpdated?(record.allowedDevices)
     }
     
-    func createNew(encryptionReference: Data) -> CKRecord? { // first creation with default value
-        InfoRecord.create(
+    /// The first Info record of the current vault. In a clean cloud everything has its default value; in a vault
+    /// the data is being migrated to, the encryption and the paired watches are the ones of the old vault
+    /// (`prepareForNewVault()`).
+    func createNew(encryptionReference: Data) -> CKRecord? {
+        let devicesList = allowedList?() ?? []
+        logRecordToSend("new", names: syncEncryptionHandler.encryptionType)
+        return InfoRecord.create(
             zoneID: zoneManager.currentZoneID,
             version: Info.version,
-            encryption: Info.Encryption.system.rawValue,
-            allowedDevices: [allowedDevicesNone],
-            enableWatch: false,
+            // What the record says about the key is what its reference is sealed with – the key this device
+            // uses now, never what another record said. Named after one key and sealed with the other, the
+            // vault couldn't be opened by anything.
+            encryption: syncEncryptionHandler.encryptionType.rawValue,
+            allowedDevices: devicesList.isEmpty ? allowedDevices : devicesList,
+            enableWatch: enableWatch,
             encryptionReference: encryptionReference,
+            encryptionInfo: syncEncryptionHandler.cloudEncryptionInfo(cached: encryptionInfo),
             modificationDate: Date()
         )
     }
@@ -130,6 +155,13 @@ final class InfoHandler {
               let encryptionReference,
               let encryptionType
         else {
+            Log(
+                "InfoHandler - can't recreate the Info record. Metadata: \(metadata != nil), version: "
+                + "\(version != nil), reference: \(encryptionReference != nil), encryption: "
+                + "\(encryptionType != nil)",
+                module: .cloudSync,
+                severity: .error
+            )
             return nil
         }
         let devicesChanged = allowedDevicesChanged?() == true
@@ -146,6 +178,7 @@ final class InfoHandler {
             }
             return modificationDate
         }()
+        logRecordToSend("updated", names: encryptionType)
         return InfoRecord.recreate(
             with: metadata,
             version: version,
@@ -153,7 +186,23 @@ final class InfoHandler {
             allowedDevices: devices,
             enableWatch: enableWatch,
             encryptionReference: encryptionReference,
+            encryptionInfo: syncEncryptionHandler.cloudEncryptionInfo(cached: encryptionInfo),
             modificationDate: date
+        )
+    }
+    
+    /// What the Info record that is about to be sent says about the keys – never the keys themselves. A record
+    /// that names one key while this device seals with the other couldn't be opened by anything.
+    private func logRecordToSend(_ kind: String, names encryption: Info.Encryption) {
+        let info = syncEncryptionHandler.cloudEncryptionInfo(cached: encryptionInfo)
+        Log(
+            "InfoHandler - \(kind) Info record for \(zoneManager.currentZoneID.zoneName): names the key "
+            + "\"\(encryption.rawValue)\", this device seals with "
+            + "\"\(syncEncryptionHandler.encryptionType.rawValue)\", salt: \(info.kdfSalt != nil), "
+            + "key parameters: \(info.kdfParameters != nil), identifier key: "
+            + "\(info.wrappedIdentifierKey != nil)",
+            module: .cloudSync,
+            severity: encryption == syncEncryptionHandler.encryptionType ? .unknown : .error
         )
     }
     
@@ -172,6 +221,7 @@ final class InfoHandler {
             allowedDevices: allowedDevices,
             enableWatch: enableWatch,
             encryptionReference: encryptionReference,
+            encryptionInfo: encryptionInfo,
             modificationDate: modificationDate
         )
     }
@@ -183,6 +233,34 @@ extension InfoHandler {
             userDefault.set(nil, forKey: key.rawValue)
         }
         userDefault.synchronize()
+    }
+    
+    /// What the Info record says and has to keep saying in the vault the data is migrated to
+    struct CarriedOver {
+        let encryptionType: Info.Encryption?
+        let allowedDevices: [String]
+        let enableWatch: Bool
+        let encryptionInfo: SyncCloudEncryptionInfo
+    }
+    
+    var carriedOver: CarriedOver {
+        CarriedOver(
+            encryptionType: encryptionType,
+            allowedDevices: allowedDevices,
+            enableWatch: enableWatch,
+            encryptionInfo: encryptionInfo
+        )
+    }
+    
+    /// After the cache of the old vault was purged: the record of the new vault doesn't exist yet (no metadata,
+    /// no version), but it will say what the old one said.
+    func prepareForNewVault(_ carried: CarriedOver) {
+        if let encryptionType = carried.encryptionType {
+            saveEncryptionType(encryptionType)
+        }
+        saveAllowedDevices(carried.allowedDevices)
+        saveEnableWatch(carried.enableWatch)
+        saveEncryptionInfo(carried.encryptionInfo)
     }
 
     //
@@ -285,6 +363,24 @@ extension InfoHandler {
         } else {
             userDefault.set(false, forKey: Keys.enableWatch.rawValue)
         }
+        userDefault.synchronize()
+    }
+    
+    //
+    
+    /// What the Info record carried about the encryption when it was last fetched
+    var encryptionInfo: SyncCloudEncryptionInfo {
+        SyncCloudEncryptionInfo(
+            kdfSalt: userDefault.data(forKey: Keys.kdfSalt.rawValue),
+            kdfParameters: userDefault.data(forKey: Keys.kdfParameters.rawValue),
+            wrappedIdentifierKey: userDefault.data(forKey: Keys.identifierKey.rawValue)
+        )
+    }
+    
+    func saveEncryptionInfo(_ info: SyncCloudEncryptionInfo) {
+        userDefault.set(info.kdfSalt, forKey: Keys.kdfSalt.rawValue)
+        userDefault.set(info.kdfParameters, forKey: Keys.kdfParameters.rawValue)
+        userDefault.set(info.wrappedIdentifierKey, forKey: Keys.identifierKey.rawValue)
         userDefault.synchronize()
     }
 }

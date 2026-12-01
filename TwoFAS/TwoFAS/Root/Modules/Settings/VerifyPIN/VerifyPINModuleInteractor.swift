@@ -29,9 +29,10 @@ protocol VerifyPINModuleInteracting: AnyObject {
     var currentCodeLength: Int { get }
     var secondsTillUnlock: Int { get }
 
-    func shouldLock(attempt: Int) -> Bool
     func verifyPIN(_ PIN: String) -> Bool
-    func lock()
+    /// Counts a wrong PIN together with the ones entered elsewhere, see
+    /// `AppLockStateInteracting.registerFailedPINAttempt`. `true` when it locked the app.
+    func registerFailedAttempt() -> Bool
 }
 
 final class VerifyPINModuleInteractor {
@@ -60,6 +61,10 @@ final class VerifyPINModuleInteractor {
                 self.updateState?()
             }
         }
+        // Opened during a lockout – keep the screen up to date until it ends
+        if isLocked {
+            timerInteractor.start()
+        }
     }
     
     deinit {
@@ -81,15 +86,16 @@ extension VerifyPINModuleInteractor: VerifyPINModuleInteracting {
     }
     
     func verifyPIN(_ PIN: String) -> Bool {
-        protectionInteractor.validatePIN(PIN)
-    }
-        
-    func shouldLock(attempt: Int) -> Bool {
-        attempt >= appLockStateInteractor.appLockAttempts.value
+        let isCorrect = protectionInteractor.validatePIN(PIN)
+        if isCorrect {
+            appLockStateInteractor.clearFailedPINAttempts()
+        }
+        return isCorrect
     }
     
-    func lock() {
-        appLockStateInteractor.lockApp()
+    func registerFailedAttempt() -> Bool {
+        guard appLockStateInteractor.registerFailedPINAttempt() else { return false }
         timerInteractor.start()
+        return true
     }
 }

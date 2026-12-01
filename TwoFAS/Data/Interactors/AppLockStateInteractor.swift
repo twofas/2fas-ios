@@ -33,6 +33,33 @@ public protocol AppLockStateInteracting: AnyObject {
 
     func lockApp()
 
+    /// Counts a wrong PIN, wherever it was entered. The count is kept between launches and only a successful
+    /// authentication clears it. The last allowed attempt locks the app and uses the attempts up, so there's
+    /// a full set of them once the lockout ends.
+    /// - Returns: `true` when this attempt locked the app
+    @discardableResult
+    func registerFailedPINAttempt() -> Bool
+    /// After a successful authentication
+    func clearFailedPINAttempts()
+
+    func biometryAuthenticationStarted()
+    func biometryAuthenticationEnded()
+}
+
+/// What `AppLockStateInteractor` keeps between launches
+protocol AppLockStateStoring: AnyObject {
+    var appLockAttempts: AppLockAttempts? { get }
+    func setAppLockAttempts(_ value: AppLockAttempts)
+    var appLockBlockTime: AppLockBlockTime? { get }
+    func setAppLockBlockTime(_ value: AppLockBlockTime)
+
+    var lockAppUntil: Date? { get }
+    func setLockAppUntil(date: Date)
+    func clearLockAppUntil()
+
+    var failedPINAttempts: Int { get }
+    func setFailedPINAttempts(_ value: Int)
+
     func biometryAuthenticationStarted()
     func biometryAuthenticationEnded()
 }
@@ -43,9 +70,9 @@ final class AppLockStateInteractor {
     
     private let minute = 60
     
-    private let mainRepository: MainRepository
+    private let mainRepository: AppLockStateStoring
     
-    init(mainRepository: MainRepository) {
+    init(mainRepository: AppLockStateStoring) {
         self.mainRepository = mainRepository
     }
 }
@@ -89,6 +116,23 @@ extension AppLockStateInteractor: AppLockStateInteracting {
         Log("AppLockStateInteractor - lockApp", module: .interactor)
         let lockForSeconds = TimeInterval(appLockBlockTime.value * minute)
         mainRepository.setLockAppUntil(date: Date(timeInterval: lockForSeconds, since: currentTimestamp))
+    }
+
+    func registerFailedPINAttempt() -> Bool {
+        let failedAttempts = mainRepository.failedPINAttempts + 1
+        guard failedAttempts >= appLockAttempts.value else {
+            mainRepository.setFailedPINAttempts(failedAttempts)
+            return false
+        }
+        Log("AppLockStateInteractor - lockout after \(failedAttempts) wrong PINs", module: .interactor)
+        mainRepository.setFailedPINAttempts(0)
+        lockApp()
+        return true
+    }
+
+    func clearFailedPINAttempts() {
+        guard mainRepository.failedPINAttempts != 0 else { return }
+        mainRepository.setFailedPINAttempts(0)
     }
 
     func biometryAuthenticationStarted() {

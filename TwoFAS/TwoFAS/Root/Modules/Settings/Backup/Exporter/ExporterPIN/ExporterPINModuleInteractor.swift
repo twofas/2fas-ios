@@ -18,21 +18,61 @@
 //
 
 import Foundation
+import Common
 import Data
 
 protocol ExporterPINModuleInteracting: AnyObject {
+    var unlock: Callback? { get set }
+    var updateState: Callback? { get set }
+    
+    var isLocked: Bool { get }
     var currentCodeLength: Int { get }
+    var secondsTillUnlock: Int { get }
+    
     func verifyCode(_ code: [Int]) -> Bool
-    func export(with password: String?, completion: @escaping (URL?) -> Void) 
+    /// Counts a wrong PIN together with the ones entered elsewhere, see
+    /// `AppLockStateInteracting.registerFailedPINAttempt`. `true` when it locked the app.
+    func registerFailedAttempt() -> Bool
+    func export(with password: String?, completion: @escaping (URL?) -> Void)
 }
 
 final class ExporterPINModuleInteractor {
     private let protectionInteractor: ProtectionInteracting
     private let exportToFileInteractor: ExportToFileInteracting
+    private let timerInteractor: TimerInteracting
+    private let appLockStateInteractor: AppLockStateInteracting
     
-    init(protectionInteractor: ProtectionInteracting, exportToFileInteractor: ExportToFileInteracting) {
+    var unlock: Callback?
+    var updateState: Callback?
+    
+    init(
+        protectionInteractor: ProtectionInteracting,
+        exportToFileInteractor: ExportToFileInteracting,
+        timerInteractor: TimerInteracting,
+        appLockStateInteractor: AppLockStateInteracting
+    ) {
         self.protectionInteractor = protectionInteractor
         self.exportToFileInteractor = exportToFileInteractor
+        self.timerInteractor = timerInteractor
+        self.appLockStateInteractor = appLockStateInteractor
+        
+        timerInteractor.timerTicked = { [weak self] in
+            guard let self else { return }
+            if !self.isLocked {
+                timerInteractor.pause()
+                self.unlock?()
+            } else {
+                self.updateState?()
+            }
+        }
+        // Opened during a lockout – keep the screen up to date until it ends
+        if isLocked {
+            timerInteractor.start()
+        }
+    }
+    
+    deinit {
+        timerInteractor.destroy()
     }
 }
 
@@ -41,8 +81,26 @@ extension ExporterPINModuleInteractor: ExporterPINModuleInteracting {
         protectionInteractor.currentCodeLength
     }
     
+    var secondsTillUnlock: Int {
+        appLockStateInteractor.appLockRemainingSeconds ?? 0
+    }
+    
+    var isLocked: Bool {
+        appLockStateInteractor.isAppLocked
+    }
+    
     func verifyCode(_ code: [Int]) -> Bool {
-        protectionInteractor.isPINCorrect(code)
+        let isCorrect = protectionInteractor.isPINCorrect(code)
+        if isCorrect {
+            appLockStateInteractor.clearFailedPINAttempts()
+        }
+        return isCorrect
+    }
+    
+    func registerFailedAttempt() -> Bool {
+        guard appLockStateInteractor.registerFailedPINAttempt() else { return false }
+        timerInteractor.start()
+        return true
     }
     
     func export(with password: String?, completion: @escaping (URL?) -> Void) {

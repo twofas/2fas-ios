@@ -46,13 +46,19 @@ struct MinimumBottomSpacing: ViewModifier {
                 // bottom inset regardless of how the content itself is laid out.
                 GeometryReader { proxy in
                     Color.clear
-                        .onAppear { bottomSafeArea = proxy.safeAreaInsets.bottom }
+                        .onAppear { updateBottomSafeArea(proxy.safeAreaInsets.bottom) }
                         .onChange(of: proxy.safeAreaInsets.bottom) { _, newValue in
-                            bottomSafeArea = newValue
+                            updateBottomSafeArea(newValue)
                         }
                 }
                 .ignoresSafeArea()
             }
+    }
+
+    private func updateBottomSafeArea(_ inset: CGFloat) {
+        let inset = max(0, inset)
+        guard abs(inset - bottomSafeArea) >= 0.5 else { return }
+        bottomSafeArea = inset
     }
 }
 

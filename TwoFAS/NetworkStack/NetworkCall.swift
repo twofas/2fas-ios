@@ -59,13 +59,23 @@ final class NetworkCall {
         
         return config
     }()
+    private static let unauthorizedStatusCode = 401
     private let session: URLSession
     private let requestSigner: NetworkRequestSigner
     
-    init(baseURL: URL, notificationsBaseURL: URL, requestSigner: NetworkRequestSigner) {
+    /// - Parameter protocolClasses: custom URL protocols handling the requests. Used by tests
+    init(
+        baseURL: URL,
+        notificationsBaseURL: URL,
+        requestSigner: NetworkRequestSigner,
+        protocolClasses: [AnyClass]? = nil
+    ) {
         self.baseURL = baseURL
         self.notificationsBaseURL = notificationsBaseURL
         self.requestSigner = requestSigner
+        if let protocolClasses {
+            configuration.protocolClasses = protocolClasses
+        }
         self.session = URLSession(configuration: configuration)
     }
     
@@ -75,12 +85,11 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
-            let dataTask = self.session.dataTask(
-                with: self.urlRequest(for: request)
-            ) { [weak self] data, response, error in
-                self?.completionHandler(data, response as? HTTPURLResponse, error, completion: completion)
+            self.perform { [unowned self] in
+                self.urlRequest(for: request)
+            } completion: { [weak self] data, response, error in
+                self?.completionHandler(data, response, error, completion: completion)
             }
-            dataTask.resume()
         }
     }
 
@@ -102,12 +111,11 @@ final class NetworkCall {
     func handleCall(with request: NetworkRequestFormat, completion: @escaping (Result<Void, NetworkError>) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
-            let dataTask = self.session.dataTask(
-                with: self.urlRequest(for: request)
-            ) { [weak self] data, response, error in
-                self?.completionHandler(data, response as? HTTPURLResponse, error, completion: completion)
+            self.perform { [unowned self] in
+                self.urlRequest(for: request)
+            } completion: { [weak self] data, response, error in
+                self?.completionHandler(data, response, error, completion: completion)
             }
-            dataTask.resume()
         }
     }
     
@@ -118,12 +126,11 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
-            let dataTask = self.session.dataTask(
-                with: self.urlRequest(for: request, data: data)
-            ) { [weak self] data, response, error in
-                self?.completionHandler(data, response as? HTTPURLResponse, error, completion: completion)
+            self.perform { [unowned self] in
+                self.urlRequest(for: request, data: data)
+            } completion: { [weak self] data, response, error in
+                self?.completionHandler(data, response, error, completion: completion)
             }
-            dataTask.resume()
         }
     }
     
@@ -134,12 +141,11 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
-            let dataTask = self.session.dataTask(
-                with: self.urlRequest(for: request, data: data)
-            ) { [weak self] data, response, error in
-                self?.completionHandler(data, response as? HTTPURLResponse, error, completion: completion)
+            self.perform { [unowned self] in
+                self.urlRequest(for: request, data: data)
+            } completion: { [weak self] data, response, error in
+                self?.completionHandler(data, response, error, completion: completion)
             }
-            dataTask.resume()
         }
     }
     
@@ -149,17 +155,40 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
-            let dataTask = self.session.dataTask(
-                with: self.urlRequest(for: request)
-            ) { [weak self] data, response, error in
-                self?.completionHandler(data, response as? HTTPURLResponse, error, completion: completion)
+            self.perform { [unowned self] in
+                self.urlRequest(for: request)
+            } completion: { [weak self] data, response, error in
+                self?.completionHandler(data, response, error, completion: completion)
             }
-            dataTask.resume()
         }
     }
 }
 
 private extension NetworkCall {
+    /// The server rejects a signed request with 401 e.g. when the very same request reached it twice
+    /// (nonce already used). Such a request is sent once more with a fresh signature. If that fails too,
+    /// the failure is passed on.
+    func perform(
+        _ makeRequest: @escaping () -> URLRequest,
+        canRetryUnauthorized: Bool = true,
+        completion: @escaping (Data?, HTTPURLResponse?, Error?) -> Void
+    ) {
+        let request = makeRequest()
+        let isSigned = request.value(forHTTPHeaderField: NetworkRequestSigner.Header.signature) != nil
+        let dataTask = session.dataTask(with: request) { [weak self] data, response, error in
+            let response = response as? HTTPURLResponse
+            if let self, canRetryUnauthorized, isSigned, response?.statusCode == Self.unauthorizedStatusCode {
+                Log("Network Stack: Signed request unauthorized, retrying with a new signature", module: .network)
+                self.queue.async {
+                    self.perform(makeRequest, canRetryUnauthorized: false, completion: completion)
+                }
+                return
+            }
+            completion(data, response, error)
+        }
+        dataTask.resume()
+    }
+    
     func completionHandler<T: Decodable>(
         _ data: Data?,
         _ urlResponse: HTTPURLResponse?,

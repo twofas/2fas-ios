@@ -29,6 +29,7 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
         case savedDeviceName
         case unkownCodeCounter = "UnkownCodeCounter"
         case lockAppUntil
+        case failedPINAttempts
         case widgetWarning = "com.2fas.WidgetWarningStorage"
         case nextToken = "com.2fas.NextTokenStateController-TokenEnabled"
         case isSectionZeroCollapsed = "com.2fas.SectionZeroCollapsedState"
@@ -135,6 +136,15 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
     
     func clearLockAppUntil() {
         userDefaults.set(nil, forKey: Keys.lockAppUntil.rawValue)
+        userDefaults.synchronize()
+    }
+    
+    var failedPINAttempts: Int {
+        userDefaults.integer(forKey: Keys.failedPINAttempts.rawValue)
+    }
+    
+    func setFailedPINAttempts(_ value: Int) {
+        userDefaults.set(value, forKey: Keys.failedPINAttempts.rawValue)
         userDefaults.synchronize()
     }
     

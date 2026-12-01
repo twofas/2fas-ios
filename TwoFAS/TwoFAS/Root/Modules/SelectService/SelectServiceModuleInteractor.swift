@@ -32,19 +32,22 @@ final class SelectServiceModuleInteractor {
     private let serviceDefinitionInteractor: ServiceDefinitionInteracting
     private let sortInteractor: SortInteracting
     private let pairedBrowsers: PairingWebExtensionInteracting
-    
+    private let sectionInteractor: SectionInteracting
+
     private var bestServiceTypes: [ServiceTypeID]?
-    
+
     init(
         listingInteractor: ServiceListingInteracting,
         serviceDefinitionInteractor: ServiceDefinitionInteracting,
         sortInteractor: SortInteracting,
-        pairedBrowsers: PairingWebExtensionInteracting
+        pairedBrowsers: PairingWebExtensionInteracting,
+        sectionInteractor: SectionInteracting
     ) {
         self.listingInteractor = listingInteractor
         self.serviceDefinitionInteractor = serviceDefinitionInteractor
         self.sortInteractor = sortInteractor
         self.pairedBrowsers = pairedBrowsers
+        self.sectionInteractor = sectionInteractor
     }
 }
 
@@ -81,10 +84,11 @@ extension SelectServiceModuleInteractor: SelectServiceModuleInteracting {
             }
         }
         
+        let sectionZeroTitle = sectionInteractor.sectionZeroTitle
         var categories = list.map({ category -> SelectServiceSection in
             let cells = category.services.map({ serviceData in SelectServiceCell(serviceData: serviceData) })
             let title: SelectServiceSection.TitleType = {
-                if let title = category.section?.title {
+                if let title = category.section?.title ?? sectionZeroTitle {
                     return .title(title)
                 }
                 return .noTitle

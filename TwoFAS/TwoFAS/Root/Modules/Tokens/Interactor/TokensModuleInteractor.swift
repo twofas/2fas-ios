@@ -446,6 +446,11 @@ extension TokensModuleInteractor: TokensModuleInteracting {
     }
     
     func rename(_ section: TokensSection, with title: String) {
+        if section.isNilSection {
+            // The default name is kept unset, so it follows the language of the app
+            sectionInteractor.setSectionZeroTitle(title == T.Tokens.myTokens ? nil : title)
+            return
+        }
         guard let sectionData = section.sectionData else { return }
         sectionInteractor.rename(sectionData, newTitle: title)
     }
@@ -657,6 +662,7 @@ private extension TokensModuleInteractor {
             startIndex = 1
         }
         
+        let sectionZeroTitle = sectionInteractor.sectionZeroTitle
         let data = categoryData.reduce([TokensSection: [TokenCell]]()) { dict, category -> [
             TokensSection: [TokenCell]
         ] in
@@ -668,7 +674,7 @@ private extension TokensModuleInteractor {
                 )
             }()
             let gridSection = TokensSection(
-                title: category.section?.title,
+                title: category.section?.title ?? sectionZeroTitle,
                 sectionID: category.section?.sectionID,
                 sectionData: category.section,
                 isCollapsed: isCollapsed,
@@ -722,10 +728,11 @@ private extension TokensModuleInteractor {
         var startIndex: Int = 0
         var currentIndex: Int = 0
         let totalIndex: Int = categoryData.count - 1
+        let sectionZeroTitle = sectionInteractor.sectionZeroTitle
         
         if !categoryData.contains(where: { $0.section == nil }) {
             let emptySection = TokensSection(
-                title: nil,
+                title: sectionZeroTitle,
                 sectionID: nil,
                 sectionData: nil,
                 isCollapsed: false,
@@ -745,7 +752,7 @@ private extension TokensModuleInteractor {
             var dict = dict
             let gridCells = category.services
             let gridSection = TokensSection(
-                title: category.section?.title,
+                title: category.section?.title ?? sectionZeroTitle,
                 sectionID: category.section?.sectionID,
                 sectionData: category.section,
                 isCollapsed: false,

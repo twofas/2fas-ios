@@ -79,13 +79,29 @@ public final class Protection {
 #if os(iOS)
 public extension Protection {
     /// For the main app, after the local storage key was replaced (the local data was reset): what was sealed with
-    /// the old key – the PIN, the notification token, the device ID – can't be opened any more. It's removed with
-    /// what depends on it: without the PIN there's no app lock, so the PIN type and the biometry setting go too.
+    /// the old key – the PIN, the notification token, the device ID, the name of the default group – can't be opened
+    /// any more. It's removed with what depends on it: without the PIN there's no app lock, so the PIN type and the
+    /// biometry setting go too.
     func resetSealedSettings() {
         encryptedStorage.removeSealedValues()
         codeStorage.remove()
         biometricAuth.disable()
         tokenStorage.removeAll()
+    }
+    
+    /// The name the user gave to the default group ("My Tokens"), `nil` while it has the default one. Kept in
+    /// `UserDefaults`, sealed with the local storage key.
+    var defaultSectionTitle: String? {
+        encryptedStorage.stringValue(for: .defaultSectionTitle)
+    }
+    
+    /// - Parameter title: `nil` brings back the default name
+    func setDefaultSectionTitle(_ title: String?) {
+        if let title {
+            encryptedStorage.saveString(for: .defaultSectionTitle, value: title)
+        } else {
+            encryptedStorage.remove(for: .defaultSectionTitle)
+        }
     }
 }
 #endif

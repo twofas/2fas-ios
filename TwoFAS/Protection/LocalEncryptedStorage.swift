@@ -35,14 +35,15 @@ enum DataKey: String {
     case widgetsEnabled = "com.2fas.dataKey.widgetsEnabled"
     case deviceID = "com.2fas.dataKey.deviceID"
     case publicSigningKeyUploaded = "com.2fas.dataKey.publicSigningKeyUploaded"
+    case defaultSectionTitle = "com.2fas.dataKey.defaultSectionTitle"
 }
 
 /// Settings kept in `UserDefaults`.
 ///
 final class LocalEncryptedStorage {
-    /// What has to stay unreadable in a backup of the device: the PIN of the app and what identifies the device
-    /// to the notification services
-    static let sealedKeys: Set<DataKey> = [.pinKey, .gcmToken, .deviceID]
+    /// What has to stay unreadable in a backup of the device: the PIN of the app, what identifies the device
+    /// to the notification services and the name the user gave to the default group
+    static let sealedKeys: Set<DataKey> = [.pinKey, .gcmToken, .deviceID, .defaultSectionTitle]
 
     // swiftlint:disable all
     private let encryption = KeyEncryption(

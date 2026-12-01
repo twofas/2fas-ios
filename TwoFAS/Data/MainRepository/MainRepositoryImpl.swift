@@ -110,6 +110,8 @@ final class MainRepositoryImpl: MainRepository {
     // Cached values for higher pefrormance
     var cachedSortType: SortType?
     var cachedSortTypeInitialized = false
+    var cachedSectionZeroTitle: String?
+    var cachedSectionZeroTitleInitialized = false
     var _notificationState: PushNotificationState = .unknown
     
     /// The local storage has to be ready (`LocalStoragePreflight`): the stores are migrated and the key can be used

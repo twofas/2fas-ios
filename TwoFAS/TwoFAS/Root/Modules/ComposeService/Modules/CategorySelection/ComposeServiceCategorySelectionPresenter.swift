@@ -77,7 +77,7 @@ private extension ComposeServiceCategorySelectionPresenter {
         }
         list.insert(
             ComposeServiceCategorySelectionRow(
-                title: T.Tokens.myTokens,
+                title: interactor.sectionZeroTitle ?? T.Tokens.myTokens,
                 sectionID: nil,
                 checkmark: selectedSectionID == nil
             ),

@@ -968,7 +968,11 @@ public enum ExchangeFileKeyDerivation {
 
     public static func deriveKey(for password: String, parameters: ExchangeKDFParameters, salt: Data) -> SymmetricKey? {
         guard parameters.isSupported else {
-            Log("ExchangeFileKeyDerivation: Unsupported key derivation parameters", module: .protection, severity: .error)
+            Log(
+                "ExchangeFileKeyDerivation: Unsupported key derivation parameters",
+                module: .protection,
+                severity: .error
+            )
             return nil
         }
         let passwordData = Data(password.decomposedStringWithCompatibilityMapping.utf8)

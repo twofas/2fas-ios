@@ -81,6 +81,8 @@ extension MergeHandler {
         Log("MergeHandler: Starting sync", module: .cloudSync)
         
         discardChangesNeverSent()
+        // One line per item would push everything else out of the stored log on a large vault
+        let tally = LogTally()
         let changes = logHandler.listAllActions()
         let current = commonItemHandler.getAllItems()
         
@@ -110,39 +112,38 @@ extension MergeHandler {
             created.forEach { newLogEntry in
                 if let type = RecordType(rawValue: newLogEntry.kind) {
                     if let cloudEntry = itemHandler.findItemForEntryID(newLogEntry.entityID, type: type, in: currentCache) {
-                        Log("MergeHandler: Creation: Item already exists - merging", module: .cloudSync)
+                        tally.count("Creation: Item already exists - merging")
                         guard let currentEntry = itemHandler.findItemForEntryID(newLogEntry.entityID, type: type, in: current) else {
                             Log("MergeHandler - Creation: Can't find new entry in local database!", module: .cloudSync)
                             return
                         }
                         guard currentEntry != cloudEntry else {
-                            Log("MergeHandler: Creation: Item already in place and identical to the one in the cloud", module: .cloudSync)
+                            tally.count("Creation: Item already in place and identical to the one in the cloud")
                             return
                         }
                         if dateOffsetet(for: newLogEntry) > cloudEntry.comparisionDate {
-                            Log("MergeHandler: Creation: New entry newer than the cloud one", module: .cloudSync)
+                            tally.count("Creation: New entry newer than the cloud one")
                             var list = listToSend[type] ?? []
                             if type.isDeletion {
                                 replaceDeletion(newLogEntry.entityID, with: currentEntry.item, in: &list)
                             } else if currentEntry.index == cloudEntry.index {
-                                Log("MergeHandler: Creation: Inserting in the same order", module: .cloudSync)
+                                tally.count("Creation: Inserting in the same order")
                                 list[cloudEntry.index] = currentEntry.item
                             } else {
-                                Log("MergeHandler: Creation: Moving to new order", module: .cloudSync)
+                                tally.count("Creation: Moving to new order")
                                 list.safeRemoval(at: cloudEntry.index)
                                 list.safeInsert(currentEntry.item, at: currentEntry.index)
                             }
                             listToSend[type] = list
                         } else {
-                            Log("MergeHandler: Creation: Item exists in cloud and it's newer", module: .cloudSync)
+                            tally.count("Creation: Item exists in cloud and it's newer")
                         }
                     } else {
-                        Log("MergeHandler: Creation: Couldn't find entity \(type) in current cache - trying to create one to send to cloud", module: .cloudSync)
+                        tally.count("Creation: Not in the cache - creating \(type.rawValue) to send to cloud")
                         guard let entry = itemHandler.findItemForEntryID(newLogEntry.entityID, type: type, in: current) else {
                             Log("MergeHandler - Creation: Can't find new entry in local database which should be added!", module: .cloudSync, severity: .error)
                             return
                         }
-                        Log("MergeHandler: Creation: Creating new item at index: \(entry.index)", module: .cloudSync)
                         #if DEBUG
                         Log("MergeHandler: the item: \(entry.item)", module: .cloudSync, save: false)
                         #endif
@@ -179,7 +180,7 @@ extension MergeHandler {
                             return
                         }
                         guard currentEntry != cloudEntry else {
-                            Log("MergeHandler: Modification: Items already in place", module: .cloudSync)
+                            tally.count("Modification: Items already in place")
                             return
                         }
                         if dateOffsetet(for: modifiedLogEntry) > cloudEntry.comparisionDate {
@@ -187,19 +188,19 @@ extension MergeHandler {
                             if type.isDeletion {
                                 replaceDeletion(modifiedLogEntry.entityID, with: currentEntry.item, in: &list)
                             } else if currentEntry.index == cloudEntry.index {
-                                Log("MergeHandler: Modification: Item in place but overriding with local one", module: .cloudSync)
+                                tally.count("Modification: Item in place but overriding with local one")
                                 list[cloudEntry.index] = currentEntry.item
                             } else {
-                                Log("MergeHandler: Modification: Item overrided with local one", module: .cloudSync)
+                                tally.count("Modification: Item overrided with local one")
                                 list.safeRemoval(at: cloudEntry.index)
                                 list.safeInsert(currentEntry.item, at: currentEntry.index)
                             }
                             listToSend[type] = list
                         } else {
-                            Log("MergeHandler: Modification: Items in cloud are newer", module: .cloudSync)
+                            tally.count("Modification: Items in cloud are newer")
                         }
                     } else {
-                        Log("MergeHandler: Modification: Item already removed from cloud", module: .cloudSync)
+                        tally.count("Modification: Item already removed from cloud")
                     }
                 }
             }
@@ -208,11 +209,11 @@ extension MergeHandler {
         for (type, items) in listToSend {
             for (index, item) in items.enumerated() {
                 if let elementInCache = itemHandler.findItem(for: item, type: type, in: currentCache) {
-                    Log("MergeHandler: Preparation: element in cache", module: .cloudSync)
+                    tally.count("Preparation: element in cache")
                     // The position of a deletion in its list says nothing – only what it holds counts
                     let hasMoved = !type.isDeletion && index != elementInCache.index
                     if hasMoved || !elementInCache.isEqual(to: item) {
-                        Log("MergeHandler: Preparation: element has diffrent content or index. Creating from exisiting one", module: .cloudSync)
+                        tally.count("Preparation: element has diffrent content or index. Creating from exisiting one")
                         
                         let source = onlyUpdatesServices ? listToSend : current
                         guard let record = itemHandler.record(for: type, item: item, modifiedData: source) else {
@@ -221,10 +222,10 @@ extension MergeHandler {
                         }
                         recordsToModify.append(record)
                     } else {
-                        Log("MergeHandler: Preparation: content and index is the same", module: .cloudSync)
+                        tally.count("Preparation: content and index is the same")
                     }
                 } else {
-                    Log("MergeHandler: Preparation: new item", module: .cloudSync)
+                    tally.count("Preparation: new item")
                     
                     guard let record = itemHandler.record(
                         for: type,
@@ -240,6 +241,7 @@ extension MergeHandler {
             }
         }
         
+        Log("MergeHandler: \(tally.summary)", module: .cloudSync)
         Log("MergeHandler: Marking all as applied", module: .cloudSync)
         logHandler.markAllAsApplied()
         
@@ -269,5 +271,19 @@ extension MergeHandler {
     
     private func dateOffsetet(for logEntity: LogEntity) -> Date {
         logEntity.date.addingTimeInterval(TimeInterval(timeOffset))
+    }
+}
+
+/// Counts what happened to each item, to log it once instead of once per item
+private final class LogTally {
+    private var counts: [String: Int] = [:]
+    
+    func count(_ what: String) {
+        counts[what, default: 0] += 1
+    }
+    
+    var summary: String {
+        guard !counts.isEmpty else { return "nothing to merge" }
+        return counts.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; ")
     }
 }

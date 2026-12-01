@@ -331,13 +331,11 @@ final class CloudKit: CloudKitSyncing {
         operation.fetchAllChanges = true
         operation.recordWasChangedBlock = { [weak self] recordID, result in
             self?.stateQueue.async { [weak self] in
-                Log("CloudKit - recordWasChangedBlock", module: .cloudSync)
                 #if DEBUG
                 Log("CloudKit - recordWasChangedBlock - recordID: \(recordID)", module: .cloudSync, save: false)
                 #endif
                 switch result {
                 case .success(let record):
-                    Log("CloudKit - recordWasChangedBlock - success", module: .cloudSync)
                     self?.recordChanged(record)
                 case .failure(let error):
                     self?.savePartialOperationError(error)
@@ -428,10 +426,12 @@ final class CloudKit: CloudKitSyncing {
             self?.stateQueue.async { [weak self] in
                 switch result {
                 case .success:
-                    Log("CloudKit - perRecordDeleteBlock - success", module: .cloudSync)
                     #if DEBUG
                     Log("CloudKit - perRecordDeleteBlock - recordID: \(recordID)", module: .cloudSync, save: false)
                     #endif
+                    // Without it the case is empty in a release build
+                    // swiftlint:disable:next unneeded_break_in_switch
+                    break
                 case .failure(let error):
                     self?.savePartialOperationError(error)
                     Log("CloudKit - perRecordDeleteBlock - error: \(error)", module: .cloudSync)
@@ -442,7 +442,6 @@ final class CloudKit: CloudKitSyncing {
             self?.stateQueue.async { [weak self] in
                 switch result {
                 case .success(let record):
-                    Log("CloudKit - perRecordSaveBlock - success", module: .cloudSync)
                     #if DEBUG
                     Log(
                         "CloudKit - perRecordSaveBlock - recordID: \(recordID),\n\nrecord: \(record)",
@@ -450,6 +449,9 @@ final class CloudKit: CloudKitSyncing {
                         save: false
                     )
                     #endif
+                    // Without it the case is empty in a release build
+                    // swiftlint:disable:next unneeded_break_in_switch
+                    break
                 case .failure(let error):
                     self?.savePartialOperationError(error)
                     let nsError = error as NSError
@@ -612,7 +614,6 @@ final class CloudKit: CloudKitSyncing {
     }
     
     private func recordChanged(_ changedRecord: CKRecord) {
-        Log("CloudKit - Appending changed record of type: \(changedRecord.recordType)", module: .cloudSync)
         #if DEBUG
         Log("Record: \(changedRecord)", module: .cloudSync, save: false)
         #endif
@@ -620,7 +621,6 @@ final class CloudKit: CloudKitSyncing {
     }
     
     private func recordDeleted(_ deletedRecord: CKRecord.ID, of type: CKRecord.RecordType) {
-        Log("CloudKit - Appending deleted record of type: \(type)", module: .cloudSync)
         #if DEBUG
         Log("Record: \(deletedRecord)", module: .cloudSync, save: false)
         #endif
@@ -638,7 +638,15 @@ final class CloudKit: CloudKitSyncing {
     }
     
     private func finishedFetchingZoneChange() {
-        Log("CloudKit - finishedFetchingZoneChange", module: .cloudSync)
+        let changedByType = Dictionary(grouping: changedRecords, by: \.recordType)
+            .map { "\($0.key): \($0.value.count)" }
+            .sorted()
+            .joined(separator: ", ")
+        Log(
+            "CloudKit - finishedFetchingZoneChange. Changed: \(changedRecords.count) (\(changedByType)), "
+            + "deleted: \(deletedRecords.count)",
+            module: .cloudSync
+        )
         zoneUpdated = false
         // Handed over to the main queue – nothing of the state is read there
         let deletedRecords = deletedRecords

@@ -24,30 +24,19 @@ struct QRCodeDisplayView: View {
     @ObservedObject var presenter: QRCodeDisplayPresenter
     
     var body: some View {
-        ZStack {
-            Color.white
-                .ignoresSafeArea()
-            
-            VStack(spacing: .zero) {
-                HStack {
-                    TFLiquidGlassSymbolButton(symbol: .close) {
-                        presenter.onClose()
-                    }
-
-                    Spacer()
+        NavigationStack {
+            Image(uiImage: presenter.qrCodeImage)
+                .frame(width: presenter.qrCodeImage.size.width, height: presenter.qrCodeImage.size.height)
+                .padding(.horizontal, .XXL)
+                .padding(.bottom, .XXXXXL)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.white)
+                .navigationBarTitleDisplayMode(.inline)
+                // The screen stays white for scanning, so the bar lets it through on iOS 18 too.
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .closeToolbar {
+                    presenter.onClose()
                 }
-                .padding(.XL)
-                .frame(alignment: .top)
-                
-                Spacer()
-                
-                Image(uiImage: presenter.qrCodeImage)
-                    .frame(width: presenter.qrCodeImage.size.width, height: presenter.qrCodeImage.size.height)
-                    .padding(.horizontal, .XXL)
-                    .padding(.bottom, .XXXXXL)
-                
-                Spacer()
-            }
         }
         .onAppear {
             presenter.viewDidAppear()

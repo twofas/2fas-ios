@@ -709,7 +709,6 @@
 		C279C1212FA65FFF006CC971 /* BiometryStateHashStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C279C11F2FA65FFF006CC971 /* BiometryStateHashStorage.swift */; };
 		C279C12A2FA661FB006CC971 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = C279C1292FA661FB006CC971 /* KeychainAccess */; };
 		C279C12C2FA66203006CC971 /* SwCrypt in Frameworks */ = {isa = PBXBuildFile; productRef = C279C12B2FA66203006CC971 /* SwCrypt */; };
-		C279C1682FA66F0F006CC971 /* IntroductionNavigationbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C279C1672FA66F08006CC971 /* IntroductionNavigationbar.swift */; };
 		C27A1EB529127C8D00702DB9 /* AlertController+Ready.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27A1EB429127C8D00702DB9 /* AlertController+Ready.swift */; };
 		C27A549B27F0C92C00321D2B /* BrowserExtensionIntroPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27A549A27F0C92C00321D2B /* BrowserExtensionIntroPresenter.swift */; };
 		C27A549F27F0CAA400321D2B /* BrowserExtensionIntroModuleInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27A549E27F0CAA400321D2B /* BrowserExtensionIntroModuleInteractor.swift */; };
@@ -2548,7 +2547,6 @@
 		C279C1302FA66496006CC971 /* TwoFASAuthDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TwoFASAuthDebug.entitlements; sourceTree = "<group>"; };
 		C279C1312FA66496006CC971 /* TwoFASAuthProduction.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TwoFASAuthProduction.entitlements; sourceTree = "<group>"; };
 		C279C1322FA66496006CC971 /* TwoFASAuthRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TwoFASAuthRelease.entitlements; sourceTree = "<group>"; };
-		C279C1672FA66F08006CC971 /* IntroductionNavigationbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntroductionNavigationbar.swift; sourceTree = "<group>"; };
 		C27A1EA92912791100702DB9 /* ExternalLinks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ExternalLinks.swift; sourceTree = "<group>"; };
 		C27A1EAB2912797200702DB9 /* MainRepositoryImpl+Camera.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "MainRepositoryImpl+Camera.swift"; sourceTree = "<group>"; };
 		C27A1EB0291279E400702DB9 /* AppEventController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppEventController.swift; sourceTree = "<group>"; };
@@ -6152,7 +6150,6 @@
 			isa = PBXGroup;
 			children = (
 				C29CF8E92FA7B71A0058E3A0 /* IntroductionInfoSheet.swift */,
-				C279C1672FA66F08006CC971 /* IntroductionNavigationbar.swift */,
 				C242C6D12F9AAB9A0080E0DB /* IntroductionView.swift */,
 			);
 			path = Pages;
@@ -7754,7 +7751,6 @@
 				C2A74FF52610DDF5007E5AB3 /* Array+.swift in Sources */,
 				C2CC0A3C29D05DC900677A7B /* TransferPresenter.swift in Sources */,
 				C2FF3EEC27B1CF0100642FA4 /* IconSelectorModels.swift in Sources */,
-				C279C1682FA66F0F006CC971 /* IntroductionNavigationbar.swift in Sources */,
 				C217B90C2F79CDD9000EAA7C /* TokensPassCell.swift in Sources */,
 				C2CC0A4A29D0CACC00677A7B /* ExternalImportInstructionsPresenter.swift in Sources */,
 				C22436023096730100E815F0 /* IconEditorView.swift in Sources */,

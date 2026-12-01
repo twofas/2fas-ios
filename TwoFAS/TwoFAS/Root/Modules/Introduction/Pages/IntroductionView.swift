@@ -42,17 +42,44 @@ struct IntroductionView: View {
     private let totalPages: Int = 4
     
     var body: some View {
-        IntroductionNavigationbar(
-            showBackButton: $showBackButton,
-            showSkipButton: $showSkipButton,
-            backAction: {
-                prevPage()
-            }, skipAction: {
-                presenter.close()
+        NavigationStack {
+            VStack {
+                pages
+                controls
             }
-        )
-        .frame(alignment: .top)
+            .background(.backgroundsPrimary)
+            .navigationBarTitleDisplayMode(.inline)
+            // The first page has no bar items and SwiftUI would collapse the empty bar,
+            // making the pages jump once the buttons appear on the next page.
+            .toolbarVisibility(.visible, for: .navigationBar)
+            // Liquid Glass bar is transparent on iOS 26; on iOS 18 this drops the opaque
+            // background and the shadow line so the bar blends with the screen.
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar {
+                if showBackButton {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            prevPage()
+                        } label: {
+                            Image(icon: .chevronBackward)
+                        }
+                    }
+                }
+                if showSkipButton {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(T.Commons.skip) {
+                            presenter.close()
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showInfo, content: {
+                IntroductionInfoSheetContent()
+            })
+        }
+    }
 
+    private var pages: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(0..<totalPages, id: \.self) { index in
@@ -101,7 +128,9 @@ struct IntroductionView: View {
         .onAppear {
             position.scrollTo(id: 0)
         }
+    }
 
+    private var controls: some View {
         AdaptiveReadableContainer(verticalMargin: .zero) {
             ScrollPagingView(
                 showPaging: $showPaging,
@@ -131,10 +160,6 @@ struct IntroductionView: View {
             }
         }
         .minimumBottomSpacing()
-        .sheet(isPresented: $showInfo, content: {
-            IntroductionInfoSheetContent()
-        })
-        .toolbarVisibility(.hidden, for: .navigationBar)
     }
     
     private func nextPage() {

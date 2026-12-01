@@ -22,6 +22,7 @@
 		16E96B2E56F6DB9EE88A8C4A /* BackupMenuSyncErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */; platformFilter = ios; };
 		C114F250C98A420824365921 /* SyncErrorRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */; platformFilter = ios; };
 		1E04385B6ED7ED6117AD1DC0 /* MissingKeyPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68418A0314F354CDBF3B07F6 /* MissingKeyPresenterTests.swift */; platformFilter = ios; };
+		7A3C51E09B2D4F6A8E1C0D21 /* ExportPINLockoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3C51E09B2D4F6A8E1C0D22 /* ExportPINLockoutTests.swift */; platformFilter = ios; };
 		21C52924C62A35B0F0DACE69 /* SyncStoreIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E4CF9C96E8FD0E601E3506 /* SyncStoreIntegrity.swift */; };
 		23492661A71F502265396DCB /* AuthRequestEntity+SealedContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CD160CFF78F2D1C20938BC /* AuthRequestEntity+SealedContent.swift */; };
 		2837F22596AC71F84CCF0726 /* TestabilitySmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2516B3E9C3A495C689AB44 /* TestabilitySmokeTests.swift */; platformFilter = ios; };
@@ -1139,6 +1140,7 @@
 		C2DDEB25289F3D5200011712 /* TokensViewEmptyListScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DDEB24289F3D5200011712 /* TokensViewEmptyListScreen.swift */; };
 		C2DEC7A326767B28006DB1E6 /* SectionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DEC7A226767B28006DB1E6 /* SectionHandler.swift */; };
 		C2DF710E2B5DD31200D85D87 /* DataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DF710D2B5DD31200D85D87 /* DataTests.swift */; };
+		0E03DAA4C78B7E3562D391E1 /* SecurityLockoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18A89331501F087BC1FC536B /* SecurityLockoutTests.swift */; };
 		C2DF710F2B5DD31200D85D87 /* Data.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C2E7C3822ADB19F300478D89 /* Data.framework */; platformFilter = ios; };
 		C2DFDBD7302C824900EFA0B5 /* UIBarButtonItemAppearance+ChevronOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DFDBD6302C824900EFA0B5 /* UIBarButtonItemAppearance+ChevronOnly.swift */; };
 		C2DFDBD9302C888600EFA0B5 /* View+ChevronOnlyBackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DFDBD8302C888600EFA0B5 /* View+ChevronOnlyBackButton.swift */; };
@@ -1999,6 +2001,7 @@
 		EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupMenuSyncErrorTests.swift; sourceTree = "<group>"; };
 		2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncErrorRecorderTests.swift; sourceTree = "<group>"; };
 		68418A0314F354CDBF3B07F6 /* MissingKeyPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingKeyPresenterTests.swift; sourceTree = "<group>"; };
+		7A3C51E09B2D4F6A8E1C0D22 /* ExportPINLockoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPINLockoutTests.swift; sourceTree = "<group>"; };
 		6844BEBC3EB86C2556EDCDFB /* StorageMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageMigrationTests.swift; sourceTree = "<group>"; };
 		71EA423B095A89E04C4C07E2 /* ServiceListingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceListingTests.swift; sourceTree = "<group>"; };
 		7452995D8561BF3FCE11FAB2 /* LocalStorageCipherImplTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStorageCipherImplTests.swift; sourceTree = "<group>"; };
@@ -2999,6 +3002,7 @@
 		C2DEC7A226767B28006DB1E6 /* SectionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionHandler.swift; sourceTree = "<group>"; };
 		C2DF710B2B5DD31200D85D87 /* DataTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DataTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C2DF710D2B5DD31200D85D87 /* DataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataTests.swift; sourceTree = "<group>"; };
+		18A89331501F087BC1FC536B /* SecurityLockoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityLockoutTests.swift; sourceTree = "<group>"; };
 		C2DFDBD6302C824900EFA0B5 /* UIBarButtonItemAppearance+ChevronOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIBarButtonItemAppearance+ChevronOnly.swift"; sourceTree = "<group>"; };
 		C2DFDBD8302C888600EFA0B5 /* View+ChevronOnlyBackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+ChevronOnlyBackButton.swift"; sourceTree = "<group>"; };
 		C2DFDBDC302C977100EFA0B5 /* TFEmptyScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFEmptyScreen.swift; sourceTree = "<group>"; };
@@ -5128,6 +5132,7 @@
 				68418A0314F354CDBF3B07F6 /* MissingKeyPresenterTests.swift */,
 				EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */,
 				2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */,
+				7A3C51E09B2D4F6A8E1C0D22 /* ExportPINLockoutTests.swift */,
 				4D2516B3E9C3A495C689AB44 /* TestabilitySmokeTests.swift */,
 				C2726DAE214D8DCD00F17977 /* RatingControllerTests.swift */,
 				C2A2CB633127AEDE7B95A64F /* NetworkRequestSignerTests.swift */,
@@ -5721,6 +5726,7 @@
 			isa = PBXGroup;
 			children = (
 				C2DF710D2B5DD31200D85D87 /* DataTests.swift */,
+				18A89331501F087BC1FC536B /* SecurityLockoutTests.swift */,
 			);
 			path = DataTests;
 			sourceTree = "<group>";
@@ -8275,6 +8281,7 @@
 				1E04385B6ED7ED6117AD1DC0 /* MissingKeyPresenterTests.swift in Sources */,
 				16E96B2E56F6DB9EE88A8C4A /* BackupMenuSyncErrorTests.swift in Sources */,
 				C114F250C98A420824365921 /* SyncErrorRecorderTests.swift in Sources */,
+				7A3C51E09B2D4F6A8E1C0D21 /* ExportPINLockoutTests.swift in Sources */,
 				2837F22596AC71F84CCF0726 /* TestabilitySmokeTests.swift in Sources */,
 				C2726DAF214D8DCD00F17977 /* RatingControllerTests.swift in Sources */,
 				C2AEDE7B95A64F4B3B840A6D /* NetworkRequestSignerTests.swift in Sources */,
@@ -8328,6 +8335,7 @@
 			isa = PBXSourcesBuildPhase;
 			files = (
 				C2DF710E2B5DD31200D85D87 /* DataTests.swift in Sources */,
+				0E03DAA4C78B7E3562D391E1 /* SecurityLockoutTests.swift in Sources */,
 			);
 		};
 		C2E53AC12B62DD6C008E1E70 /* Sources */ = {

@@ -18,18 +18,57 @@
 //
 
 import Foundation
+import Common
 import Data
 
 protocol ExportQuestionPINVerificationModuleInteracting: AnyObject {
+    var unlock: Callback? { get set }
+    var updateState: Callback? { get set }
+    
+    var isLocked: Bool { get }
     var currentCodeLength: Int { get }
+    var secondsTillUnlock: Int { get }
+    
     func verifyCode(_ code: [Int]) -> Bool
+    /// Counts a wrong PIN together with the ones entered elsewhere, see
+    /// `AppLockStateInteracting.registerFailedPINAttempt`. `true` when it locked the app.
+    func registerFailedAttempt() -> Bool
 }
 
 final class ExportQuestionPINVerificationModuleInteractor {
     private let protectionInteractor: ProtectionInteracting
+    private let timerInteractor: TimerInteracting
+    private let appLockStateInteractor: AppLockStateInteracting
     
-    init(protectionInteractor: ProtectionInteracting) {
+    var unlock: Callback?
+    var updateState: Callback?
+    
+    init(
+        protectionInteractor: ProtectionInteracting,
+        timerInteractor: TimerInteracting,
+        appLockStateInteractor: AppLockStateInteracting
+    ) {
         self.protectionInteractor = protectionInteractor
+        self.timerInteractor = timerInteractor
+        self.appLockStateInteractor = appLockStateInteractor
+        
+        timerInteractor.timerTicked = { [weak self] in
+            guard let self else { return }
+            if !self.isLocked {
+                timerInteractor.pause()
+                self.unlock?()
+            } else {
+                self.updateState?()
+            }
+        }
+        // Opened during a lockout – keep the screen up to date until it ends
+        if isLocked {
+            timerInteractor.start()
+        }
+    }
+    
+    deinit {
+        timerInteractor.destroy()
     }
 }
 
@@ -38,7 +77,25 @@ extension ExportQuestionPINVerificationModuleInteractor: ExportQuestionPINVerifi
         protectionInteractor.currentCodeLength
     }
     
+    var secondsTillUnlock: Int {
+        appLockStateInteractor.appLockRemainingSeconds ?? 0
+    }
+    
+    var isLocked: Bool {
+        appLockStateInteractor.isAppLocked
+    }
+    
     func verifyCode(_ code: [Int]) -> Bool {
-        protectionInteractor.isPINCorrect(code)
+        let isCorrect = protectionInteractor.isPINCorrect(code)
+        if isCorrect {
+            appLockStateInteractor.clearFailedPINAttempts()
+        }
+        return isCorrect
+    }
+    
+    func registerFailedAttempt() -> Bool {
+        guard appLockStateInteractor.registerFailedPINAttempt() else { return false }
+        timerInteractor.start()
+        return true
     }
 }

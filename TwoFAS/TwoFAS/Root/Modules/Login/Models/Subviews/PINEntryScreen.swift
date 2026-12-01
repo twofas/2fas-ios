@@ -36,6 +36,18 @@ protocol PINEntryPresenting: AnyObject, Observable {
 
 extension PINEntryPresenting {
     var isInputDisabled: Bool { false }
+
+    /// What a PIN screen says while too many wrong PINs keep the input locked
+    func lockTimeMessage(secondsTillUnlock lockTime: Int) -> String {
+        if lockTime <= 0 {
+            return T.Security.tooManyAttemptsError
+        }
+        let minute = 60
+        if lockTime < 2 * minute {
+            return T.Security.tooManyAttemptsError2
+        }
+        return T.Security.tooManyAttemptsTryAgainAfter("\(lockTime / minute)")
+    }
 }
 
 /// The shared centre of every PIN screen: a header, the dots and the keypad, with fixed gaps

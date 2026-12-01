@@ -39,7 +39,6 @@ final class VerifyPINPresenter {
         }
     }
 
-    private var incorrectPINCount: Int = 0
     private let textChangeTime: Int = 3
     private let timer = CancellableTimer()
 
@@ -100,14 +99,10 @@ private extension VerifyPINPresenter {
     func pinGathered() {
         if interactor.verifyPIN(passcode) {
             flowController.toPinVerifiedCorrectly()
+        } else if interactor.registerFailedAttempt() {
+            handleUpdateState()
         } else {
-            incorrectPINCount += 1
-            if interactor.shouldLock(attempt: incorrectPINCount) {
-                interactor.lock()
-                handleUpdateState()
-            } else {
-                invalidInput()
-            }
+            invalidInput()
         }
     }
 
@@ -138,22 +133,11 @@ private extension VerifyPINPresenter {
     }
 
     func handleUpdateState() {
+        timer.cancel()
         isLocked = true
         pin = []
-        info = lockTimeMessage
+        info = lockTimeMessage(secondsTillUnlock: interactor.secondsTillUnlock)
         isError = true
-    }
-
-    var lockTimeMessage: String {
-        let lockTime = interactor.secondsTillUnlock
-        if lockTime <= 0 {
-            return T.Security.tooManyAttemptsError
-        }
-        let minute = 60
-        if lockTime < 2 * minute {
-            return T.Security.tooManyAttemptsError2
-        }
-        return T.Security.tooManyAttemptsTryAgainAfter("\(lockTime / minute)")
     }
 }
 

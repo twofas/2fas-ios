@@ -35,7 +35,6 @@ final class Security: SecurityProtocol {
     private let bioLimit: Int = 3
     
     private var isUserLoggedIn = false
-    private var authCount: Int = 0
     private var bioAuthCount: Int = 0
     private var timer: Timer?
     private var appInBackground = false
@@ -60,11 +59,8 @@ final class Security: SecurityProtocol {
     }
     
     func authFailed() {
-        authCount += 1
-        if authCount == interactor?.appLockAttempts.value {
-            lockBio()
-            interactor?.lockApp()
-        }
+        guard interactor?.registerFailedPINAttempt() == true else { return }
+        lockBio()
     }
     
     var canAuthorize: Bool { interactor?.isAppLocked == false }
@@ -138,8 +134,10 @@ final class Security: SecurityProtocol {
     func applicationWillEnterForeground() {
         appInBackground = false
         
+        // Only the automatic biometry prompts start anew. The failed PIN attempts are cleared by a successful
+        // authentication or used up by a lockout – never by a trip to the background.
         if interactor?.isAppLocked == false {
-            unlock()
+            clearBio()
         }
     }
     
@@ -171,7 +169,7 @@ final class Security: SecurityProtocol {
             if self.interactor?.isAppLocked == false {
                 timer.invalidate()
                 self.timer = nil
-                self.unlock()
+                self.clearBio()
             }
         })
     }
@@ -185,17 +183,12 @@ final class Security: SecurityProtocol {
         clearTimer()
     }
     
-    private func unlock() {
-        clearBio()
-        clearAuth()
-    }
-    
     private func clearBio() {
         bioAuthCount = 0
     }
     
     private func clearAuth() {
-        authCount = 0
+        interactor?.clearFailedPINAttempts()
     }
     
     private func lockBio() {

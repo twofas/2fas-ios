@@ -129,7 +129,9 @@ final class ModuleInteractorFactory {
     func exporterPINModuleInteractor() -> ExporterPINModuleInteracting {
         ExporterPINModuleInteractor(
             protectionInteractor: InteractorFactory.shared.protectionInteractor(),
-            exportToFileInteractor: InteractorFactory.shared.exportToFileInteractor()
+            exportToFileInteractor: InteractorFactory.shared.exportToFileInteractor(),
+            timerInteractor: InteractorFactory.shared.timerInteractor(),
+            appLockStateInteractor: InteractorFactory.shared.appLockStateInteractor()
         )
     }
     
@@ -413,7 +415,9 @@ final class ModuleInteractorFactory {
     
     func exportQuestionPINVerificationModuleInteractor() -> ExportQuestionPINVerificationModuleInteracting {
         ExportQuestionPINVerificationModuleInteractor(
-            protectionInteractor: InteractorFactory.shared.protectionInteractor()
+            protectionInteractor: InteractorFactory.shared.protectionInteractor(),
+            timerInteractor: InteractorFactory.shared.timerInteractor(),
+            appLockStateInteractor: InteractorFactory.shared.appLockStateInteractor()
         )
     }
     func encryptedByUserPasswordSyncModuleInteractor() -> EncryptedByUserPasswordSyncModuleInteracting {

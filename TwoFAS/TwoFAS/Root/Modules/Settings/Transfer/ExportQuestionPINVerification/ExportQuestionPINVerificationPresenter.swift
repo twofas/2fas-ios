@@ -27,6 +27,7 @@ final class ExportQuestionPINVerificationPresenter {
 
     var info: String = ""
     var isError: Bool = false
+    var isLocked: Bool = false
     var shake: Bool = false
     var totalDigits: Int = 0
     var enteredDigitCount: Int = 0
@@ -47,14 +48,27 @@ final class ExportQuestionPINVerificationPresenter {
         self.flowController = flowController
         self.interactor = interactor
         self.totalDigits = interactor.currentCodeLength
+
+        interactor.unlock = { [weak self] in self?.handleUnlock() }
+        interactor.updateState = { [weak self] in self?.handleUpdateState() }
     }
 
     func viewWillAppear() {
         pin = []
-        configureNormalScreen()
+        showPrompt()
+    }
+
+    /// The lock-out message while the input is locked, the prompt otherwise.
+    private func showPrompt() {
+        if interactor.isLocked {
+            handleUpdateState()
+        } else {
+            configureNormalScreen()
+        }
     }
 
     func onKeyPressed(_ key: TFPinKey) {
+        guard !isLocked else { return }
         if let number = key.number, pin.count < totalDigits {
             pin.append(number)
             if pin.count >= totalDigits {
@@ -73,12 +87,16 @@ final class ExportQuestionPINVerificationPresenter {
     }
 }
 
-extension ExportQuestionPINVerificationPresenter: PINEntryPresenting {}
+extension ExportQuestionPINVerificationPresenter: PINEntryPresenting {
+    var isInputDisabled: Bool { isLocked }
+}
 
 private extension ExportQuestionPINVerificationPresenter {
     func pinGathered() {
         if interactor.verifyCode(pin) {
             flowController.toSuccess()
+        } else if interactor.registerFailedAttempt() {
+            handleUpdateState()
         } else {
             invalidInput()
         }
@@ -102,5 +120,19 @@ private extension ExportQuestionPINVerificationPresenter {
             self?.configureNormalScreen()
             self?.timer.cancel()
         }
+    }
+
+    func handleUnlock() {
+        isLocked = false
+        pin = []
+        configureNormalScreen()
+    }
+
+    func handleUpdateState() {
+        timer.cancel()
+        isLocked = true
+        pin = []
+        info = lockTimeMessage(secondsTillUnlock: interactor.secondsTillUnlock)
+        isError = true
     }
 }

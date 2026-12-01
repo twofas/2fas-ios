@@ -122,6 +122,24 @@ struct LoginView: View {
     }
 
     var body: some View {
+        switch presenter.loginType {
+        case .login:
+            screen
+        case .verify:
+            // Presented over the app, so it gets a system bar with a close button.
+            NavigationStack {
+                screen
+                    .navigationBarTitleDisplayMode(.inline)
+                    // No title, only the button: on iOS 18 the bar lets the screen through.
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .closeToolbar {
+                        presenter.onClose()
+                    }
+            }
+        }
+    }
+
+    private var screen: some View {
         GeometryReader { proxy in
             content(brand: brand(contentWidth: proxy.size.width))
         }
@@ -129,16 +147,6 @@ struct LoginView: View {
 
     private func content(brand: LoginBrand) -> some View {
         VStack(spacing: .zero) {
-            if presenter.loginType == .verify {
-                HStack {
-                    TFLiquidGlassSymbolButton(symbol: .close) {
-                        presenter.onClose()
-                    }
-                    Spacer()
-                }
-                .padding(.XL)
-            }
-            
             // Keeps the logo off the top edge on a short screen; with room to spare the
             // spacers share it as before and this minimum never binds.
             Spacer(minLength: Spacing.XXXL.value)

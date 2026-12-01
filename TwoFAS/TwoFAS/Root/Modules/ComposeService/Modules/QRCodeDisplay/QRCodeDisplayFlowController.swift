@@ -45,6 +45,9 @@ final class QRCodeDisplayFlowController: FlowController {
         presenter.flowController = flowController
         
         view.modalPresentationStyle = .fullScreen
+        // The code is shown on white for scanning, so the screen stays light in Dark Mode too:
+        // the bar behind the close button and the status bar follow the white background.
+        view.overrideUserInterfaceStyle = .light
         viewController.present(view, animated: true)
     }
 }

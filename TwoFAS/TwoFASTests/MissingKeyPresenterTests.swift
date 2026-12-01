@@ -60,6 +60,19 @@ final class MissingKeyPresenterTests: XCTestCase {
         XCTAssertNil(presenter.message)
     }
 
+    /// Someone who doesn't know the password any more: clearing the backup is what is left
+    func testAllKeysMissingOffersClearingAfterAWrongPassword() {
+        let presenter = makePresenter(.encryptionError(.missingAllKeys))
+        presenter.onEnterPassword()
+        presenter.password = "a wrong password"
+
+        presenter.onCheckPassword()
+
+        XCTAssertTrue(presenter.isPasswordWrong)
+        XCTAssertTrue(presenter.canClearBackup)
+        XCTAssertEqual(flowController.resolved, 0)
+    }
+
     func testMissingUserKeyAsksForThePasswordAndAllowsClearing() {
         let presenter = makePresenter(.encryptionError(.missingUserKey))
 

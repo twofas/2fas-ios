@@ -160,7 +160,7 @@ extension MainRepositoryImpl {
         syncMigration.changePassword(password)
     }
     
-    func cloudMigrateToSystemPassword() {
+    func cloudMigrateToSystemPassword() -> Bool {
         syncMigration.migrateToSystemPassword()
     }
     

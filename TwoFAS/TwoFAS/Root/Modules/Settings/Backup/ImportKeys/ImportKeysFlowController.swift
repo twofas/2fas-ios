@@ -46,7 +46,10 @@ final class ImportKeysFlowController: FlowController {
     }
 
     func start() {
-        if showWarning {
+        if interactor.cannotVerifyKeys {
+            // Wherever the import was started from: these keys are taken as they are
+            toUnverifiedKeysWarning { [weak self] in self?.pickFile() }
+        } else if showWarning {
             toWarning { [weak self] in self?.pickFile() }
         } else {
             pickFile()
@@ -88,6 +91,20 @@ private extension ImportKeysFlowController {
             self?.parent?.importKeysDidCancel()
         })
         alert.addAction(UIAlertAction(title: T.Commons.ok, style: .destructive) { _ in confirm() })
+        vc.present(alert, animated: true)
+    }
+
+    func toUnverifiedKeysWarning(confirm: @escaping () -> Void) {
+        guard let vc = _viewController else { return }
+        let alert = UIAlertController(
+            title: T.Backup.keysImportUnverifiedTitle,
+            message: T.Backup.keysImportUnverifiedWarning,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: T.Commons.cancel, style: .cancel) { [weak self] _ in
+            self?.parent?.importKeysDidCancel()
+        })
+        alert.addAction(UIAlertAction(title: T.Backup.import, style: .destructive) { _ in confirm() })
         vc.present(alert, animated: true)
     }
 

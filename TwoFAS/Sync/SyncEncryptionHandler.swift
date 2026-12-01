@@ -220,10 +220,23 @@ final class SyncEncryptionHandler {
         Log("SyncEncryptionHandler: the system key replaced the local stand-in", module: .cloudSync)
     }
     
+    /// - Returns: `false` when there is no stand-in, or it couldn't be put into the iCloud Keychain – it stays the
+    ///   stand-in of this device then, and nothing is removed.
     @discardableResult
     func promoteLocalSystemKey() -> Bool {
         guard usesLocalSystemKey, let cachedSystemKey else { return false }
-        keychain[data: systemKeyKey] = cachedSystemKey.withUnsafeBytes { Data($0) }
+        let keyData = cachedSystemKey.withUnsafeBytes { Data($0) }
+        keychain[data: systemKeyKey] = keyData
+        // The write reports nothing. Read back before the only other copy is removed: a key that didn't get
+        // there would be gone with the next start of the app – and with it everything sealed with it.
+        guard keychain[data: systemKeyKey] == keyData else {
+            Log(
+                "SyncEncryptionHandler: the local stand-in couldn't be saved as the system key. Kept as it was",
+                module: .cloudSync,
+                severity: .error
+            )
+            return false
+        }
         localKeychain[data: localSystemKeyKey] = nil
         usesLocalSystemKey = false
         Log("SyncEncryptionHandler: the local stand-in became the system key", module: .cloudSync)
@@ -630,11 +643,14 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
         keyDidChange?()
     }
     
-    func setSystemKey(promotingLocalSystemKey: Bool = false) {
+    /// - Returns: `false` when the stand-in had to become the system key and couldn't – nothing was changed.
+    @discardableResult
+    func setSystemKey(promotingLocalSystemKey: Bool = false) -> Bool {
         // Opened with the key that is replaced now – the identifiers of the records stay the same
         _ = identifierKey
-        if promotingLocalSystemKey {
-            promoteLocalSystemKey()
+        if promotingLocalSystemKey, usesLocalSystemKey, !promoteLocalSystemKey() {
+            // The cloud would be sealed with a key no other device can get
+            return false
         }
         saveUserKey(nil)
         saveUserKeyParameters(nil)
@@ -646,6 +662,7 @@ extension SyncEncryptionHandler: SyncEncryptionHandling {
         cachedEncryptionReference = encrypt(reference)
         logState("switched to the system key")
         keyDidChange?()
+        return true
     }
     
     func encrypt(_ data: Data) -> Data? {

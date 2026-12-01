@@ -31,6 +31,9 @@ enum ImportKeysError: Error {
 }
 
 protocol ImportKeysModuleInteracting: AnyObject {
+    /// The backup is protected with a password: the system key seals nothing in the cloud, so the keys of a
+    /// file can't be checked against it before they replace the keys of every device
+    var cannotVerifyKeys: Bool { get }
     func importKeys(url: URL, completion: @escaping (Result<Void, ImportKeysError>) -> Void)
 }
 
@@ -43,6 +46,10 @@ final class ImportKeysModuleInteractor {
 }
 
 extension ImportKeysModuleInteractor: ImportKeysModuleInteracting {
+    var cannotVerifyKeys: Bool {
+        cloudBackup.backupEncryption == .user
+    }
+    
     func importKeys(url: URL, completion: @escaping (Result<Void, ImportKeysError>) -> Void) {
         let dataResult = readFileAt(url: url)
         guard case .success(let data) = dataResult else {

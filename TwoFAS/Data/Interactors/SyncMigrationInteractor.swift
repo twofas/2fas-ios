@@ -39,7 +39,8 @@ public protocol SyncMigrationInteracting: AnyObject {
     
     func changePassword(_ password: String)
     func switchLocallyToUseSystemPassword()
-    func migrateToSystemPassword()
+    /// - Returns: `false` when the change can't be made – nothing is changed then.
+    func migrateToSystemPassword() -> Bool
     func setMissingUserPassword(_ password: String)
     /// - Parameter completion: Called on the main thread; `false` when the password isn't the one the iCloud
     ///   backup is encrypted with.
@@ -154,7 +155,7 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
         mainRepository.cloudSwitchLocallyToUseSystemPassword()
     }
     
-    func migrateToSystemPassword() {
+    func migrateToSystemPassword() -> Bool {
         mainRepository.cloudMigrateToSystemPassword()
     }
     

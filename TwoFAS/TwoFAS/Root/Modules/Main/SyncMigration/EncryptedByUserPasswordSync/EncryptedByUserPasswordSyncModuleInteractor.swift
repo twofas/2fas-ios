@@ -27,7 +27,8 @@ protocol EncryptedByUserPasswordSyncModuleInteracting: AnyObject {
     
     func setPassword(_ password: String)
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void)
-    func removePassword()
+    /// - Returns: `false` when the password can't be removed now – nothing was started.
+    func removePassword() -> Bool
     func setApplayinChanges()
 }
 
@@ -68,7 +69,7 @@ extension EncryptedByUserPasswordSyncModuleInteractor: EncryptedByUserPasswordSy
         syncMigrationInteractor.verifyPassword(password, completion: completion)
     }
     
-    func removePassword() {
+    func removePassword() -> Bool {
         syncMigrationInteractor.migrateToSystemPassword()
     }
     

@@ -183,7 +183,7 @@ protocol MainRepository: AnyObject {
     func cloudChangePassword(_ password: String)
     func cloudSetMissingUserPassword(_ password: String)
     func cloudRecoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
-    func cloudMigrateToSystemPassword()
+    func cloudMigrateToSystemPassword() -> Bool
     func cloudSwitchLocallyToUseSystemPassword()
     func cloudVerifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void)
     // MARK: Encryption

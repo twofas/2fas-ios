@@ -46,6 +46,8 @@ final class MissingKeyPresenter: ObservableObject {
     private let flowController: MissingKeyFlowControlling
     private let interactor: MissingKeyModuleInteracting
     private let kind: MissingKeyKind
+    /// A password was refused on this screen
+    @Published private(set) var hasEnteredWrongPassword = false
 
     var title: String {
         switch kind {
@@ -74,7 +76,10 @@ final class MissingKeyPresenter: ObservableObject {
 
     var canClearBackup: Bool {
         switch kind {
-        case .encryptionError(.missingAllKeys), .localSystemKey: false
+        // With every key missing the password comes first: when it's right, only the system key is left to
+        // bring back. Clearing is offered once a password was refused – the user may not know it any more.
+        case .encryptionError(.missingAllKeys): hasEnteredWrongPassword
+        case .localSystemKey: false
         case .encryptionError: true
         }
     }
@@ -120,6 +125,7 @@ extension MissingKeyPresenter {
                 flowController.resolve()
             } else {
                 isPasswordWrong = true
+                hasEnteredWrongPassword = true
             }
         }
     }

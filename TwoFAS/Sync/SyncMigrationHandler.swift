@@ -32,7 +32,10 @@ public protocol SyncMigrationHandling: AnyObject {
     var currentEncryption: CloudEncryptionType? { get }
     
     func changePassword(_ password: String)
-    func migrateToSystemPassword()
+    /// - Returns: `false` when the change can't be made – another one is in progress, or this device has no
+    ///   system key the other devices could get. Nothing is changed then.
+    @discardableResult
+    func migrateToSystemPassword() -> Bool
     func switchLocallyToUseSystemPassword()
     func setMissingUserPassword(_ password: String)
     /// Brings back the user's key from the password on a device that lost it (or never had it).
@@ -103,6 +106,19 @@ final class SyncMigrationHandler {
         
         reencryptionHandler.isReencryptionPending = { [weak self] () -> Bool in
             guard let self, let passwordChangePending else { return false }
+            if case .system = passwordChangePending,
+               self.syncEncryptionHandler.usesLocalSystemKey,
+               !self.syncEncryptionHandler.promoteLocalSystemKey() {
+                // Without a system key the other devices can get, the backup stays on the password
+                Log(
+                    "SyncMigrationHandler: the change to the system key was dropped – no system key to share",
+                    module: .cloudSync,
+                    severity: .error
+                )
+                self.passwordChangePending = nil
+                self.isReencrypting = false
+                return false
+            }
             // The key that is replaced is kept until every record is sealed with the new one
             self.syncEncryptionHandler.beginKeyChange()
             switch passwordChangePending {
@@ -174,15 +190,27 @@ extension SyncMigrationHandler: SyncMigrationHandling {
         }
     }
     
-    func migrateToSystemPassword() {
+    @discardableResult
+    func migrateToSystemPassword() -> Bool {
         guard passwordChangePending == nil, !isMigrating, !isReencrypting else {
             logRefused("migrateToSystemPassword")
-            return
+            return false
+        }
+        // Checked now, while the result can still be told: the backup is about to be sealed with the system
+        // key, and a stand-in that only this device has has to become that key first
+        if syncEncryptionHandler.usesLocalSystemKey, !syncEncryptionHandler.promoteLocalSystemKey() {
+            Log(
+                "SyncMigrationHandler: migrateToSystemPassword refused – no system key to share",
+                module: .cloudSync,
+                severity: .error
+            )
+            return false
         }
         isReencrypting = true
         passwordChangePending = .system
         let started = changePasswordOrQueue()
         Log("SyncMigrationHandler: migrateToSystemPassword – sync started: \(started)", module: .cloudSync)
+        return true
     }
     
     func setMissingUserPassword(_ password: String) {

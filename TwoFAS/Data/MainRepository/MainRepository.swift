@@ -23,7 +23,7 @@ import Common
 import NetworkStack
 import PushNotifications
 
-protocol MainRepository: AnyObject {
+protocol MainRepository: AppLockStateStoring {
     // MARK: - Security
     var isPINSet: Bool { get }
     var currentCodeLength: Int { get }
@@ -55,6 +55,9 @@ protocol MainRepository: AnyObject {
     var lockAppUntil: Date? { get }
     func setLockAppUntil(date: Date)
     func clearLockAppUntil()
+    
+    var failedPINAttempts: Int { get }
+    func setFailedPINAttempts(_ value: Int)
     
     // MARK: - Extensions
     var areWidgetsEnabled: Bool { get }
@@ -318,6 +321,9 @@ protocol MainRepository: AnyObject {
     func setSectionZeroIsCollapsed(_ isCollapsed: Bool)
     func collapseSection(_ sectionData: SectionData, isCollapsed: Bool)
     var isSectionZeroCollapsed: Bool { get }
+    /// The name the user gave to the default group, `nil` – the default one
+    var sectionZeroTitle: String? { get }
+    func setSectionZeroTitle(_ title: String?)
     
     // MARK: - App info
     var appVersion: String? { get }

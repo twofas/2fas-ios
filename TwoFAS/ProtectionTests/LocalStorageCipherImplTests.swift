@@ -287,7 +287,12 @@ final class LocalEncryptedStorageTests: XCTestCase {
 
     func testSealedValuesRoundTripAndAreNotReadable() {
         let storage = LocalEncryptedStorage(defaults: defaults, cipher: cipher)
-        let values: [DataKey: String] = [.pinKey: "135790", .gcmToken: "GCMTOKENMARKER", .deviceID: "DEVICEIDMARKER"]
+        let values: [DataKey: String] = [
+            .pinKey: "135790",
+            .gcmToken: "GCMTOKENMARKER",
+            .deviceID: "DEVICEIDMARKER",
+            .defaultSectionTitle: "Prywatne – żółć 🔐"
+        ]
 
         for (key, value) in values {
             storage.saveString(for: key, value: value)
@@ -347,12 +352,14 @@ final class LocalEncryptedStorageTests: XCTestCase {
         let storage = LocalEncryptedStorage(defaults: defaults, cipher: cipher)
         storage.saveString(for: .pinKey, value: "135790")
         storage.saveString(for: .deviceID, value: "device")
+        storage.saveString(for: .defaultSectionTitle, value: "Work")
         storage.saveString(for: .codeType, value: "PIN6")
 
         storage.removeSealedValues()
 
         XCTAssertNil(storage.stringValue(for: .pinKey))
         XCTAssertNil(storage.stringValue(for: .deviceID))
+        XCTAssertNil(storage.stringValue(for: .defaultSectionTitle))
         XCTAssertEqual(storage.stringValue(for: .codeType), "PIN6")
     }
 }

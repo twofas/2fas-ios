@@ -23,6 +23,8 @@ import Storage
 
 public protocol SectionInteracting: AnyObject {
     var isSectionZeroCollapsed: Bool { get }
+    /// The name the user gave to the default group ("My Tokens"), `nil` – the default one
+    var sectionZeroTitle: String? { get }
     var hasSections: Bool { get }
     func section(for serviceSecret: String) -> SectionData?
     func section(for sectionID: SectionID) -> SectionData?
@@ -31,6 +33,8 @@ public protocol SectionInteracting: AnyObject {
     func create(with title: String) -> SectionData?
     
     func setSectionZeroIsCollapsed(_ isCollapsed: Bool)
+    /// Kept only on this device. `nil` brings back the default name.
+    func setSectionZeroTitle(_ title: String?)
     func collapse(_ section: SectionData, isCollapsed: Bool)
     
     func moveDown(_ sectionData: SectionData)
@@ -56,6 +60,13 @@ extension SectionInteractor: SectionInteracting {
     
     func setSectionZeroIsCollapsed(_ isCollapsed: Bool) {
         mainRepository.setSectionZeroIsCollapsed(isCollapsed)
+    }
+    
+    var sectionZeroTitle: String? { mainRepository.sectionZeroTitle }
+    
+    func setSectionZeroTitle(_ title: String?) {
+        Log("SectionInteractor - rename section zero. Default name: \(title == nil)", module: .interactor)
+        mainRepository.setSectionZeroTitle(title)
     }
     
     func collapse(_ section: SectionData, isCollapsed: Bool) {

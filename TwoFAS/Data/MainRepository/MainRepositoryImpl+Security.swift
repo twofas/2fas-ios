@@ -109,6 +109,14 @@ extension MainRepositoryImpl {
         userDefaultsRepository.clearLockAppUntil()
     }
     
+    var failedPINAttempts: Int {
+        userDefaultsRepository.failedPINAttempts
+    }
+    
+    func setFailedPINAttempts(_ value: Int) {
+        userDefaultsRepository.setFailedPINAttempts(value)
+    }
+    
     // MARK: - App clear
     
     func clearAllUserDefaults() {

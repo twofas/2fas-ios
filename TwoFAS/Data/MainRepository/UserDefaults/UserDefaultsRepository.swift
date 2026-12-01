@@ -43,6 +43,9 @@ protocol UserDefaultsRepository: AnyObject {
     func setLockAppUntil(date: Date)
     func clearLockAppUntil()
     
+    var failedPINAttempts: Int { get }
+    func setFailedPINAttempts(_ value: Int)
+    
     var widgetWarningShown: Bool { get }
     func markWidgetWarningAsSeen()
     

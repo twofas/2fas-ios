@@ -21,6 +21,7 @@ import Foundation
 import Storage
 import Common
 import Sync
+import Protection
 
 extension MainRepositoryImpl {
     func saveStorage() {
@@ -321,4 +322,19 @@ extension MainRepositoryImpl {
     }
     
     var isSectionZeroCollapsed: Bool { userDefaultsRepository.isSectionZeroCollapsed }
+    
+    /// Read on every refresh of the list – opened once and kept
+    var sectionZeroTitle: String? {
+        if !cachedSectionZeroTitleInitialized {
+            cachedSectionZeroTitle = protectionModule.defaultSectionTitle
+            cachedSectionZeroTitleInitialized = true
+        }
+        return cachedSectionZeroTitle
+    }
+    
+    func setSectionZeroTitle(_ title: String?) {
+        protectionModule.setDefaultSectionTitle(title)
+        cachedSectionZeroTitle = title
+        cachedSectionZeroTitleInitialized = true
+    }
 }

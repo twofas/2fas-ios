@@ -75,7 +75,6 @@ final class TokensSectionHeader: UICollectionReusableView {
         setupBackground()
         setupLayout()
         setupCallbacks()
-        setupMenu()
     }
 
     override func prepareForReuse() {
@@ -93,6 +92,7 @@ final class TokensSectionHeader: UICollectionReusableView {
         updateCollapsedState()
         
         upDown.isHidden = config.isNilSection || config.position == .notUsed
+        menuButton.menu = menu(for: config)
 
         setupContainers()
         counter.setCount(String(config.elementCount))
@@ -201,19 +201,11 @@ private extension TokensSectionHeader {
     }
     
     func setupContainers() {
-        if config?.isNilSection == true {
-            normalContainer.isHidden = isEditing
-            editContainer.isHidden = true
-            
-            normalConstraint?.isActive = true
-            editConstraint?.isActive = false
-        } else {
-            normalContainer.isHidden = isEditing
-            editContainer.isHidden = !isEditing
-            
-            normalConstraint?.isActive = !isEditing
-            editConstraint?.isActive = isEditing
-        }
+        normalContainer.isHidden = isEditing
+        editContainer.isHidden = !isEditing
+        
+        normalConstraint?.isActive = !isEditing
+        editConstraint?.isActive = isEditing
     }
     
     func updateCollapsedState() {
@@ -228,10 +220,6 @@ private extension TokensSectionHeader {
                 collapseButton.setState(.expaned)
             }
         }
-    }
-    
-    func setupMenu() {
-        menuButton.menu = menu()
     }
     
     @objc
@@ -255,13 +243,18 @@ private extension TokensSectionHeader {
         titleLabel.text = title
     }
     
-    func menu() -> UIMenu {
+    func menu(for config: TokensSection) -> UIMenu {
         let edit = UIAction(
             title: T.Commons.edit,
             image: UIImage(icon: .pencil)
         ) { [weak self] _ in
             guard let config = self?.config else { return }
             self?.dataSource?.rename(config)
+        }
+        
+        // The default group can only be renamed
+        guard !config.isNilSection else {
+            return UIMenu(children: [edit])
         }
         
         let delete = UIAction(

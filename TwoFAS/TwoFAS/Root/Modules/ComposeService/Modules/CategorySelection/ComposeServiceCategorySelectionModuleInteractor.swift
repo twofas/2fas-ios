@@ -24,7 +24,8 @@ import Data
 
 protocol ComposeServiceCategorySelectionModuleInteracting: AnyObject {
     var selectedSection: SectionID? { get }
-    
+    var sectionZeroTitle: String? { get }
+
     func listSections() -> [SectionData]
     func addSection(with title: String)
     func setSelection(_ sectionID: SectionID?)
@@ -41,6 +42,10 @@ final class ComposeServiceCategorySelectionModuleInteractor {
 }
 
 extension ComposeServiceCategorySelectionModuleInteractor: ComposeServiceCategorySelectionModuleInteracting {
+    var sectionZeroTitle: String? {
+        sectionInteractor.sectionZeroTitle
+    }
+
     func listSections() -> [SectionData] {
         sectionInteractor.listSections()
     }

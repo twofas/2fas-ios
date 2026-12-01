@@ -263,7 +263,7 @@ extension ComposeServiceModuleInteractor: ComposeServiceModuleInteracting {
     }
     
     var selectedSectionTitle: String? {
-        guard let sectionID else { return nil }
+        guard let sectionID else { return sectionInteractor.sectionZeroTitle }
         return sectionInteractor.section(for: sectionID)?.title
     }
     

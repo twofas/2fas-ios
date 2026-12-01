@@ -396,7 +396,7 @@ extension TokensPresenter {
     
     func handleRename(_ section: TokensSection) {
         Log("TokensPresenter - handleRename")
-        flowController.toRenameSection(current: section.title ?? "") { [weak self] name in
+        flowController.toRenameSection(current: section.title ?? T.Tokens.myTokens) { [weak self] name in
             self?.interactor.rename(section, with: name)
             self?.reloadData()
         }

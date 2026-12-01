@@ -262,7 +262,8 @@ final class ModuleInteractorFactory {
             listingInteractor: InteractorFactory.shared.serviceListingInteractor(),
             serviceDefinitionInteractor: InteractorFactory.shared.serviceDefinitionInteractor(),
             sortInteractor: InteractorFactory.shared.sortInteractor(),
-            pairedBrowsers: InteractorFactory.shared.pairingWebExtensionInteractor()
+            pairedBrowsers: InteractorFactory.shared.pairingWebExtensionInteractor(),
+            sectionInteractor: InteractorFactory.shared.sectionInteractor()
         )
     }
     

@@ -235,6 +235,56 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
     }
 
+    func testBackupErasedAfterTheKeysWereLostStartsClean() {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+
+        // The keys are lost and the vault is fetched again, from the start: the sync stops with all of it read
+        phone.syncHandler.clearCacheAndDisable()
+        phone.encryptionHandler.debugReloadAllKeys()
+        phone.turnBackupOn()
+        let stopped = expectation(description: "the sync stops")
+        var outcome: SyncTestDevice.Outcome?
+        phone.synchronizeWithoutReloadingKeys {
+            outcome = $0
+            stopped.fulfill()
+        }
+        wait(for: [stopped], timeout: 30)
+        XCTAssertEqual(outcome, .stopped("encryption error missingSystemKey"))
+
+        // The backup is erased and new keys are made, as `CloudHandler.clearBackup` does it
+        cloud.erase()
+        phone.syncHandler.clearCacheAndDisable()
+        phone.encryptionHandler.setSystemKey()
+        phone.encryptionHandler.cloudEncryptionInfoFetched(.empty)
+        phone.encryptionHandler.finishKeyChange()
+        XCTAssertNoThrow(try phone.encryptionHandler.create().get())
+        phone.turnBackupOn()
+
+        // Nothing of the erased vault is taken for what the clean cloud returned
+        XCTAssertEqual(synchronizeOnce(phone), .finished)
+        synchronizeUntilSettled([phone], cloud: cloud)
+        XCTAssertEqual(services(inCloud: cloud), 1)
+        XCTAssertEqual(phone.secrets, ["AAAA"])
+    }
+
+    func testVaultOfAnotherSystemKeyStopsOnTheMissingSystemKey() {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        let operations = cloud.operations.count
+
+        // A system key of its own: the iCloud Keychain never delivered the one the vault is sealed with
+        let tablet = makeDeviceWithItsOwnKeychain("tablet")
+        XCTAssertNoThrow(try tablet.encryptionHandler.create().get())
+        tablet.addService("BBBB")
+
+        // The screen of the missing key (import the keys, erase the backup) – not "the cloud is encrypted"
+        XCTAssertEqual(synchronizeOnce(tablet), .stopped("encryption error missingSystemKey"))
+        XCTAssertEqual(cloud.operations.count, operations, "Nothing was sent")
+    }
+
     // MARK: - A device with only a stand-in system key
 
     func testVaultOfTheSystemKeyStopsADeviceThatHasOnlyAStandIn() throws {

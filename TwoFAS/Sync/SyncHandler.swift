@@ -400,6 +400,7 @@ final class SyncHandler {
             encryptionPending: !migrationHandler.isMigrating && reencryptionHandler.willReencrypt
         ) else {
             itemHandler.commitInfo()
+            itemHandler.cleanUp()
             clearCacheAndDisable(skipItemsPurge: true)
             return
         }
@@ -482,7 +483,12 @@ final class SyncHandler {
             Log("SyncHandler - the keys don't match the vault to migrate. Stopping", module: .cloudSync, severity: .error)
             let encryption = infoHandler.encryptionType
             clearCacheAndDisable(skipItemsPurge: true)
-            requirementCheck.cloudEncrypted?(encryption)
+            if encryption == .system, syncEncryptionHandler.encryptionType == .system {
+                // The same kind of key, only not the one of the vault – the system key is what's missing
+                requirementCheck.encryptionError?(.missingSystemKey)
+            } else {
+                requirementCheck.cloudEncrypted?(encryption)
+            }
             return
         }
         if migrationHandler.migrateIfNeeded() {

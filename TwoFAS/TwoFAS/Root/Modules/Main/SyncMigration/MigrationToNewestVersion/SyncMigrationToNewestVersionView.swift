@@ -26,33 +26,58 @@ struct SyncMigrationToNewestVersionView: View {
     
     var body: some View {
         NavigationStack {
-            TFInfoView(
-                icon: .systemImage(.exclamationmarkIcloud, bounces: true),
-                title: T.Backup.migrationTitle,
-                subtitle: T.Backup.migrationSubtitle,
-                description: T.Backup.migrationDescription,
-                buttons: {
-            if presenter.isMigrating {
-                TFLoadingView(title: T.Backup.syncStatusProgress)
-                if presenter.canLeaveWhileMigrating {
-                    TFButton(T.Commons.close, variant: .bordered, size: .large) {
-                        presenter.close()
-                    }
+            Group {
+                if presenter.isMigrating || presenter.migrationFailureReason != nil {
+                    progress
+                } else {
+                    success
                 }
-            } else {
-                VStack {
-                    if let migrationFailureReason = presenter.migrationFailureReason {
-                        TFFailureView(title: T.Backup.enterPasswordFailure(migrationFailureReason.description))
-                    } else {
-                        TFSuccessView(title: T.Commons.successEx)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+    
+    private var progress: some View {
+        TFInfoView(
+            icon: .systemImage(.exclamationmarkIcloud, bounces: true),
+            title: T.Backup.migrationTitle,
+            subtitle: T.Backup.migrationSubtitle,
+            description: T.Backup.migrationDescription,
+            buttons: {
+                if presenter.isMigrating {
+                    TFLoadingView(title: T.Backup.syncStatusProgress)
+                    if presenter.canLeaveWhileMigrating {
+                        TFButton(T.Commons.close, variant: .bordered, size: .large) {
+                            presenter.close()
+                        }
                     }
-                    TFButton(T.Commons.done, variant: .borderedProminent, size: .large) {
-                        presenter.close()
+                } else if let migrationFailureReason = presenter.migrationFailureReason {
+                    VStack {
+                        TFFailureView(title: T.Backup.enterPasswordFailure(migrationFailureReason.description))
+                        doneButton
                     }
                 }
             }
-        })
-            .navigationBarTitleDisplayMode(.inline)
+        )
+    }
+    
+    /// The upgrade is over – nothing says "in progress" any more, only that it worked
+    private var success: some View {
+        AdaptiveReadableContainer(verticalMargin: .zero) {
+            VStack(alignment: .center) {
+                Spacer()
+                TFSuccessView(title: T.Commons.successEx)
+                Spacer()
+                doneButton
+            }
+        }
+        .minimumBottomSpacing()
+        .background(.backgroundsPrimaryElevated)
+    }
+    
+    private var doneButton: some View {
+        TFButton(T.Commons.done, variant: .borderedProminent, size: .large) {
+            presenter.close()
         }
     }
 }

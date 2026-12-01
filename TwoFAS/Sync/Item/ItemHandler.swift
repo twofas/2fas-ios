@@ -109,6 +109,7 @@ extension ItemHandler {
     
     func purge() {
         Log("ItemHandler - Purging section handler and service handler", module: .cloudSync)
+        cleanUp()
         sectionHandler.purge()
         serviceHandler.purge()
         infoHandler.purge()

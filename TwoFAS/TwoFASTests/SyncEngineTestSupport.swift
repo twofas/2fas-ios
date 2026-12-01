@@ -67,6 +67,12 @@ final class FakeCloud {
         operations.filter { $0.saves + $0.deletions > Self.operationLimit }.count
     }
 
+    /// The backup was erased: every zone is gone, with everything that was said about its changes
+    func erase() {
+        zones = [:]
+        changes = []
+    }
+
     func records(in zoneName: String, ofType type: RecordType? = nil) -> [CKRecord] {
         (zones[zoneName] ?? [:]).values
             .map(\.record)

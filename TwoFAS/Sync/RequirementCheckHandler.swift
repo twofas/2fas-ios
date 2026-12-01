@@ -98,12 +98,12 @@ extension RequirementCheckHandler: RequirementCheckHandling {
                                     "RequirementCheckHandler - STOP: Different encryption reference!",
                                     module: .cloudSync
                                 )
-                                cloudEncrypted?(Info.Encryption(rawValue: info.encryption))
+                                keysDoNotOpenVault(sealedWith: Info.Encryption(rawValue: info.encryption))
                                 return true
                             }
                         } else { // if we have info.encryption then this path is set also - we shouldn't enter here ever
                             Log("RequirementCheckHandler - STOP: Different encryption reference!", module: .cloudSync)
-                            cloudEncrypted?(Info.Encryption(rawValue: info.encryption))
+                            keysDoNotOpenVault(sealedWith: Info.Encryption(rawValue: info.encryption))
                             return true
                         }
                     } else {
@@ -160,6 +160,17 @@ extension RequirementCheckHandler: RequirementCheckHandling {
     
     private func lacksSystemKey(of encryption: Info.Encryption?) -> Bool {
         encryption == .system && encryptionHandler.usesLocalSystemKey
+    }
+
+    /// The vault and this device use the same kind of key, but not the same key. With a password it's asked for
+    /// again. A system key can't be asked for: the one of the vault is missing here, as when there was none –
+    /// it can be imported, or the backup erased.
+    private func keysDoNotOpenVault(sealedWith encryption: Info.Encryption?) {
+        if encryption == .system {
+            encryptionError?(.missingSystemKey)
+        } else {
+            cloudEncrypted?(encryption)
+        }
     }
 
     private var missingKeysOfKnownVault: EncryptionError {

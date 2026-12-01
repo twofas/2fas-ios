@@ -487,6 +487,26 @@ final class SyncCryptoTests: XCTestCase {
         XCTAssertEqual(VaultMigrationDecision.decide(found: [.v1]), .migrate(from: Config.vaultV1))
     }
 
+    /// The current vault may have only a part of the data when this device was stopped while writing it
+    func testInterruptedMigrationIsDoneAgainWhileTheOlderVaultIsThere() {
+        XCTAssertEqual(
+            VaultMigrationDecision.decide(found: [.v3, .v4], migrationInterrupted: true),
+            .migrate(from: Config.vaultV2)
+        )
+        XCTAssertEqual(
+            VaultMigrationDecision.decide(found: [.v1, .v4], migrationInterrupted: true),
+            .migrate(from: Config.vaultV1)
+        )
+        // Nothing of the current vault was written yet
+        XCTAssertEqual(
+            VaultMigrationDecision.decide(found: [.v3], migrationInterrupted: true),
+            .migrate(from: Config.vaultV2)
+        )
+        // The older vault was retired or removed – another device has the data in the current one
+        XCTAssertEqual(VaultMigrationDecision.decide(found: [.v4], migrationInterrupted: true), .useCurrentVault)
+        XCTAssertEqual(VaultMigrationDecision.decide(found: [], migrationInterrupted: true), .startClean)
+    }
+
     /// The Info record left in a retired vault has to make every older app version stop and ask for an update –
     /// and has to have everything those versions read from it
     func testRetiredInfoRecordStopsOlderAppVersions() {

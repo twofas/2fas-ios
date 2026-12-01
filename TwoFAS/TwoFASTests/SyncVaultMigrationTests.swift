@@ -36,6 +36,7 @@ final class SyncVaultMigrationTests: XCTestCase {
 
     private var savedMigratedToV4 = false
     private var savedRetirementPending = false
+    private var savedMigrationInProgress = false
     private var probe: FakeProbe!
     private var zoneManager: ZoneManager!
     private var handler: MigrationHandler!
@@ -46,6 +47,8 @@ final class SyncVaultMigrationTests: XCTestCase {
         savedRetirementPending = ConstStorage.oldVaultsRetirementPending
         ConstStorage.cloudMigratedToV4 = false
         ConstStorage.oldVaultsRetirementPending = false
+        savedMigrationInProgress = ConstStorage.vaultMigrationInProgress
+        ConstStorage.vaultMigrationInProgress = false
         probe = FakeProbe()
         zoneManager = ZoneManager()
         handler = MigrationHandler(zoneManager: zoneManager, cloudProbe: probe)
@@ -54,6 +57,7 @@ final class SyncVaultMigrationTests: XCTestCase {
     override func tearDown() {
         ConstStorage.cloudMigratedToV4 = savedMigratedToV4
         ConstStorage.oldVaultsRetirementPending = savedRetirementPending
+        ConstStorage.vaultMigrationInProgress = savedMigrationInProgress
         handler = nil
         zoneManager = nil
         probe = nil
@@ -166,6 +170,54 @@ final class SyncVaultMigrationTests: XCTestCase {
         XCTAssertFalse(handler.isMigrating)
         XCTAssertTrue(ConstStorage.cloudMigratedToV4)
         XCTAssertTrue(ConstStorage.oldVaultsRetirementPending)
+    }
+
+    /// The app was closed while the current vault was written: it has a part of the data and looks migrated.
+    /// The device that started goes on as the one that migrates – and retires the older vault at the end.
+    func testInterruptedMigrationIsFinishedAfterARestart() async {
+        probe.result = .success([.v3])
+        _ = await handler.checkIfMigrationNeeded()
+        XCTAssertTrue(handler.migrateIfNeeded())
+        XCTAssertTrue(ConstStorage.vaultMigrationInProgress)
+
+        // The app starts again: nothing is remembered in memory, the current vault is in the cloud
+        handler = MigrationHandler(zoneManager: zoneManager, cloudProbe: probe)
+        probe.result = .success([.v3, .v4])
+        var firstStarts = 0
+        handler.setFirstStart = { firstStarts += 1 }
+
+        let canSync = await handler.checkIfMigrationNeeded()
+
+        XCTAssertTrue(canSync)
+        XCTAssertTrue(handler.isMigrating)
+        XCTAssertEqual(zoneManager.currentZoneID.zoneName, Config.vaultV2)
+        XCTAssertEqual(firstStarts, 1)
+        XCTAssertFalse(ConstStorage.cloudMigratedToV4)
+
+        XCTAssertTrue(handler.migrateIfNeeded())
+        XCTAssertFalse(handler.migrateIfNeeded())
+        XCTAssertFalse(handler.isMigrating)
+        XCTAssertTrue(ConstStorage.cloudMigratedToV4)
+        XCTAssertTrue(ConstStorage.oldVaultsRetirementPending)
+        XCTAssertFalse(ConstStorage.vaultMigrationInProgress)
+    }
+
+    /// While this device was stopped, another one finished and retired the older vault
+    func testInterruptedMigrationIsDroppedWhenTheOlderVaultIsGone() async {
+        probe.result = .success([.v3])
+        _ = await handler.checkIfMigrationNeeded()
+        XCTAssertTrue(ConstStorage.vaultMigrationInProgress)
+
+        handler = MigrationHandler(zoneManager: zoneManager, cloudProbe: probe)
+        probe.result = .success([.v4])
+
+        let canSync = await handler.checkIfMigrationNeeded()
+
+        XCTAssertTrue(canSync)
+        XCTAssertFalse(handler.isMigrating)
+        XCTAssertTrue(zoneManager.usesSealedRecords)
+        XCTAssertFalse(ConstStorage.vaultMigrationInProgress)
+        XCTAssertFalse(ConstStorage.oldVaultsRetirementPending)
     }
 
     /// While this device was about to migrate, another one did and retired the vault

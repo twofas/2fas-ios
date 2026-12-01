@@ -52,8 +52,16 @@ enum VaultMigrationDecision: Equatable {
     /// An older vault has the data: it's read from `zoneName` and then written to the current vault
     case migrate(from: String)
     
-    static func decide(found: [VaultVersion]) -> VaultMigrationDecision {
-        if found.contains(.v4) { return .useCurrentVault }
+    /// - Parameter migrationInterrupted: this device started a migration and didn't finish it. The current vault
+    ///   may be there with only a part of the data, written by this device – as long as the older vault is
+    ///   there too (nobody retired it), the migration is done again: read from the older one, merged into
+    ///   what the current one has.
+    static func decide(found: [VaultVersion], migrationInterrupted: Bool = false) -> VaultMigrationDecision {
+        if found.contains(.v4) {
+            let older = found.filter { $0 != .v4 }
+            guard migrationInterrupted, !older.isEmpty else { return .useCurrentVault }
+            return decide(found: older)
+        }
         if found.isEmpty { return .startClean }
         // The newest of the older vaults – the ones before it were migrated into it
         if found.contains(.v3) { return .migrate(from: Config.vaultV2) }
@@ -88,25 +96,41 @@ extension MigrationHandler: MigrationHandling {
             Log(
                 "MigrationHandler: vaults found: \(result), remembered as migrated: "
                 + "\(ConstStorage.cloudMigratedToV4), something of the vault cached: "
-                + "\(isVaultKnown?() != false)",
+                + "\(isVaultKnown?() != false), a migration left unfinished: "
+                + "\(ConstStorage.vaultMigrationInProgress)",
                 module: .cloudSync
             )
-            switch VaultMigrationDecision.decide(found: result) {
+            let decision = VaultMigrationDecision.decide(
+                found: result,
+                migrationInterrupted: ConstStorage.vaultMigrationInProgress
+            )
+            switch decision {
             case .useCurrentVault:
                 Log("MigrationHandler: probed value - already migrated", module: .cloudSync)
                 zoneManager.setCurrentZoneID(Config.vaultV3)
                 ConstStorage.cloudMigratedToV4 = true
+                // The older vault is gone or retired – whoever did it has the data in the current one
+                ConstStorage.vaultMigrationInProgress = false
                 clearCloudState?()
             case .startClean:
                 Log("MigrationHandler: probed value - clean iCloud", module: .cloudSync)
                 zoneManager.setCurrentZoneID(Config.vaultV3)
                 ConstStorage.cloudMigratedToV4 = true
+                ConstStorage.vaultMigrationInProgress = false
                 clearCloudState?()
             case .migrate(let zoneName):
-                Log("MigrationHandler: awaiting migration from \(zoneName)", module: .cloudSync)
+                if ConstStorage.vaultMigrationInProgress {
+                    Log(
+                        "MigrationHandler: the migration was interrupted – doing it again from \(zoneName)",
+                        module: .cloudSync
+                    )
+                } else {
+                    Log("MigrationHandler: awaiting migration from \(zoneName)", module: .cloudSync)
+                }
                 zoneManager.setCurrentZoneID(zoneName)
                 // Whatever was remembered: the data is in the older vault
                 ConstStorage.cloudMigratedToV4 = false
+                ConstStorage.vaultMigrationInProgress = true
                 isMigrating = true
                 setFirstStart?()
                 isMigratingToV3?()
@@ -126,6 +150,7 @@ extension MigrationHandler: MigrationHandling {
             "MigrationHandler: the vault read for the migration was retired – checking the cloud again",
             module: .cloudSync
         )
+        ConstStorage.vaultMigrationInProgress = false
         abandonMigration(dataIsInCurrentVault: true)
     }
     
@@ -134,6 +159,7 @@ extension MigrationHandler: MigrationHandling {
         abandonMigration(dataIsInCurrentVault: false)
         ConstStorage.cloudMigratedToV4 = false
         ConstStorage.oldVaultsRetirementPending = false
+        ConstStorage.vaultMigrationInProgress = false
     }
         
     private func abandonMigration(dataIsInCurrentVault: Bool) {
@@ -157,6 +183,7 @@ extension MigrationHandler: MigrationHandling {
             Log("MigrationHandler: migrated", module: .cloudSync)
             isMigrating = false
             ConstStorage.cloudMigratedToV4 = true
+            ConstStorage.vaultMigrationInProgress = false
             // The data of the older vault is in the current one now – this device retires the older ones
             ConstStorage.oldVaultsRetirementPending = true
             Task { @MainActor in

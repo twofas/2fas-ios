@@ -429,6 +429,7 @@ final class CloudHandler: CloudHandlerType {
                     // Every vault was erased – the next sync starts the current one clean
                     ConstStorage.cloudMigratedToV4 = true
                     ConstStorage.oldVaultsRetirementPending = false
+                    ConstStorage.vaultMigrationInProgress = false
                     
                     completion(.success(()))
                 case .failure(let error):

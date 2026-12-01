@@ -30,6 +30,7 @@ enum ConstStorage {
     private static let KeySyncResetRequired = "KeySyncResetRequired"
     private static let KeyCloudMigratedToV4 = "KeyCloudMigratedToV4"
     private static let KeyOldVaultsRetirementPending = "KeyOldVaultsRetirementPending"
+    private static let KeyVaultMigrationInProgress = "KeyVaultMigrationInProgress"
     
     private static let userDefaults = UserDefaults.standard
     
@@ -122,6 +123,14 @@ enum ConstStorage {
         get { userDefaults.bool(forKey: KeyCloudMigratedToV4) }
         set {
             userDefaults.set(newValue, forKey: KeyCloudMigratedToV4)
+            userDefaults.synchronize()
+        }
+    }
+    
+    static var vaultMigrationInProgress: Bool {
+        get { userDefaults.bool(forKey: KeyVaultMigrationInProgress) }
+        set {
+            userDefaults.set(newValue, forKey: KeyVaultMigrationInProgress)
             userDefaults.synchronize()
         }
     }

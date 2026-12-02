@@ -21,6 +21,8 @@ import UIKit
 
 public protocol RootInteracting: AnyObject {
     var introductionWasShown: Bool { get }
+    /// `true` from the moment the introduction is finished until the app is terminated
+    var isFirstSessionAfterIntroduction: Bool { get }
     var isAuthenticationRequired: Bool { get }
     var storageError: ((String) -> Void)? { get set }
     
@@ -66,6 +68,10 @@ final class RootInteractor {
 extension RootInteractor: RootInteracting {
     var introductionWasShown: Bool {
         mainRepository.introductionWasShown()
+    }
+    
+    var isFirstSessionAfterIntroduction: Bool {
+        mainRepository.isFirstSessionAfterIntroduction
     }
     
     var isAuthenticationRequired: Bool {

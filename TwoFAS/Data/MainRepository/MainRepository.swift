@@ -110,6 +110,8 @@ protocol MainRepository: AppLockStateStoring {
     var currentAppVersion: String { get }
     func setIntroductionAsShown()
     func introductionWasShown() -> Bool
+    /// `true` from the moment the introduction is finished until the app is terminated
+    var isFirstSessionAfterIntroduction: Bool { get }
     func setCrashlyticsDisabled(_ disabled: Bool)
     var isCrashlyticsDisabled: Bool { get }
     

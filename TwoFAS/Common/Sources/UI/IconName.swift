@@ -59,6 +59,7 @@ public enum IconName: String {
     case documentFill = "document.fill"
     case ellipsis = "ellipsis"
     case exclamationmarkIcloud = "exclamationmark.icloud"
+    case exclamationmarkIcloudFill = "exclamationmark.icloud.fill"
     case exclamationmarkTriangle = "exclamationmark.triangle"
     case exclamationmarkTriangleFill = "exclamationmark.triangle.fill"
     case eyeFill = "eye.fill"

@@ -26,6 +26,7 @@ protocol TokensViewControlling: AnyObject {
     func showList()
     func showEmptyScreen()
     func showSearchEmptyScreen()
+    func updateSyncStatus()
     
     func enableDragging()
     func disableDragging()
@@ -99,6 +100,7 @@ extension TokensViewController: TokensViewControlling {
         tokensView.isScrollEnabled = false
         VoiceOver.say(T.Voiceover.useAddServiceButtonTitle)
         emptyListModel.setItemsInTrashCount(presenter.trashedServicesCount)
+        emptyListModel.setSyncStatus(presenter.syncStatus)
         guard emptyListScreenView.isHidden else { return }
         emptyListScreenView.alpha = 0
         emptyListScreenView.isHidden = false
@@ -106,6 +108,10 @@ extension TokensViewController: TokensViewControlling {
         UIView.animate(withDuration: Theme.Animations.Timing.show, animations: {
             self.emptyListScreenView.alpha = 1
         })
+    }
+    
+    func updateSyncStatus() {
+        emptyListModel.setSyncStatus(presenter.syncStatus)
     }
     
     func showSearchEmptyScreen() {

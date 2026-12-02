@@ -24,6 +24,7 @@ import Common
 
 final class TokensEmptyListModel: ObservableObject {
     @Published var trashCount: Int = 0
+    @Published var syncStatus: TokensSyncStatus?
 
     var pairNewService: Callback?
     var importFromExternalService: Callback?
@@ -32,6 +33,11 @@ final class TokensEmptyListModel: ObservableObject {
 
     func setItemsInTrashCount(_ count: Int) {
         trashCount = count
+    }
+
+    func setSyncStatus(_ status: TokensSyncStatus?) {
+        guard syncStatus != status else { return }
+        syncStatus = status
     }
 }
 
@@ -43,7 +49,16 @@ struct TokensEmptyListView: View {
 
     var body: some View {
         VStack(spacing: .zero) {
-            if model.trashCount > 0 {
+            if let syncStatus = model.syncStatus {
+                AdaptiveReadableContainer(
+                    ipadMaxWidth: Theme.Metrics.componentWidth,
+                    verticalMargin: .zero
+                ) {
+                    SyncStatusCard(status: syncStatus)
+                }
+                .padding(.top, .XL)
+                .transition(.opacity)
+            } else if model.trashCount > 0 {
                 AdaptiveReadableContainer(
                     ipadMaxWidth: Theme.Metrics.componentWidth,
                     verticalMargin: .zero
@@ -109,6 +124,60 @@ struct TokensEmptyListView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColor.backgroundsPrimary)
         .minimumBottomSpacing(.XXXXXXL)
+        .animation(.easeInOut(duration: Theme.Animations.Timing.quick), value: model.syncStatus)
+    }
+}
+
+// MARK: - Sync status card
+
+private struct SyncStatusCard: View {
+    let status: TokensSyncStatus
+
+    var body: some View {
+        HStack(alignment: .center, spacing: .L) {
+            icon
+                .frame(width: Spacing.XXXL.value)
+
+            VStack(alignment: .leading, spacing: .S) {
+                Text(T.Backup.icloudSyncStatus)
+                    .textStyle(.body, .emphasized)
+                    .foregroundStyle(.labelsPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(summary)
+                    .textStyle(.footnote)
+                    .foregroundStyle(.labelsSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.XL)
+        .background(
+            RoundedRectangle(.large)
+                .stroke(AppColor.bordersPrimary, lineWidth: 1.5)
+        )
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        switch status {
+        case .syncing:
+            TFSpinner(tint: .accentsBlue)
+        case .error:
+            Image(icon: .exclamationmarkIcloudFill)
+                .textStyle(.title3)
+                .foregroundStyle(.accentsBrand)
+        }
+    }
+
+    private var summary: String {
+        switch status {
+        case .syncing: T.Backup.syncStatusProgress
+        case .error(let description): "\(T.Commons.error): \(description)"
+        }
     }
 }
 

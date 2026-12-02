@@ -28,9 +28,20 @@ enum TokensModuleInteractorState {
     case edit
 }
 
+/// iCloud sync status shown on the empty list in the first session after the introduction, until the first
+/// successful sync
+enum TokensSyncStatus: Equatable {
+    case syncing
+    case error(description: String)
+}
+
 protocol TokensModuleInteracting: AnyObject {
     var emptySnapshot: NSDiffableDataSourceSnapshot<TokensSection, TokenCell> { get }
     var trashedServicesCount: Int { get }
+    /// `nil` when the status shouldn't be shown
+    var syncStatus: TokensSyncStatus? { get }
+    var syncStatusChanged: Callback? { get set }
+    func startSyncStatusMonitoring()
     var isiPhone: Bool { get }
     var hasServices: Bool { get }
     var count: Int { get }
@@ -132,12 +143,16 @@ final class TokensModuleInteractor {
     private let appInfoInteractor: AppInfoInteracting
     private let trashInteractor: TrashingServiceInteracting
     private let appStateInteractor: AppStateInteracting
+    private let mdmInteractor: MDMInteracting
 
     private(set) var categoryData: [CategoryData] = []
     
     private var hasUnreadLocalNotification = false
+    private var isMonitoringSyncStatus = false
+    private var hasSyncSucceeded = false
     
     var linkAction: ((TokensLinkAction) -> Void)?
+    var syncStatusChanged: Callback?
     
     init(
         appearanceInteractor: AppearanceInteracting,
@@ -158,7 +173,8 @@ final class TokensModuleInteractor {
         localNotificationFetchInteractor: LocalNotificationFetchInteracting,
         appInfoInteractor: AppInfoInteracting,
         trashInteractor: TrashingServiceInteracting,
-        appStateInteractor: AppStateInteracting
+        appStateInteractor: AppStateInteracting,
+        mdmInteractor: MDMInteracting
     ) {
         self.appearanceInteractor = appearanceInteractor
         self.serviceDefinitionsInteractor = serviceDefinitionsInteractor
@@ -179,6 +195,7 @@ final class TokensModuleInteractor {
         self.appInfoInteractor = appInfoInteractor
         self.trashInteractor = trashInteractor
         self.appStateInteractor = appStateInteractor
+        self.mdmInteractor = mdmInteractor
 
         setupLinkInteractor()
     }
@@ -191,6 +208,23 @@ extension TokensModuleInteractor: TokensModuleInteracting {
     
     var trashedServicesCount: Int {
         trashInteractor.listTrashedServices().count
+    }
+    
+    var syncStatus: TokensSyncStatus? {
+        guard isSyncStatusVisible, !hasSyncSucceeded else { return nil }
+        switch cloudBackupInteractor.iCloudState {
+        case .unknown, .enabled(sync: .syncing): return .syncing
+        case .enabled(sync: .synced): return nil
+        case .disabledNotAvailable(let reason): return .error(description: reason.description)
+        case .disabledAvailable: return nil // turned off by the user
+        }
+    }
+    
+    func startSyncStatusMonitoring() {
+        guard isSyncStatusVisible, !isMonitoringSyncStatus else { return }
+        isMonitoringSyncStatus = true
+        cloudBackupInteractor.stateChanged = { [weak self] in self?.handleSyncStateChange() }
+        cloudBackupInteractor.startMonitoring()
     }
     
     var isiPhone: Bool {
@@ -618,6 +652,20 @@ extension TokensModuleInteractor: TokensModuleInteracting {
 }
 
 private extension TokensModuleInteractor {
+    /// Only in the first session after the introduction, which turns the backup on – unless it's blocked by MDM
+    var isSyncStatusVisible: Bool {
+        rootInteractor.isFirstSessionAfterIntroduction && !mdmInteractor.isBackupBlocked
+    }
+    
+    /// After the first successful sync the status is hidden for good – later syncs (e.g. after coming back
+    /// from the background) don't bring it back
+    func handleSyncStateChange() {
+        if cloudBackupInteractor.iCloudState == .enabled(sync: .synced) {
+            hasSyncSucceeded = true
+        }
+        syncStatusChanged?()
+    }
+    
     private func setupLinkInteractor() {
         linkInteractor.showCodeAlreadyExists = { [weak self] in self?.linkAction?(.codeAlreadyExists) }
         linkInteractor.showIncorrectCode = { [weak self] in self?.linkAction?(.incorrectCode) }

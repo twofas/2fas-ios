@@ -325,7 +325,9 @@ final class ModuleInteractorFactory {
             tokenInteractor: InteractorFactory.shared.tokenInteractor(),
             sectionInteractor: InteractorFactory.shared.sectionInteractor(),
             notificationsInteractor: InteractorFactory.shared.notificationInteractor(),
-            cloudBackupInteractor: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: ""),
+            cloudBackupInteractor: InteractorFactory.shared.cloudBackupStateInteractor(
+                listenerID: "TokensModuleInteractor"
+            ),
             cameraPermissionInteractor: InteractorFactory.shared.cameraPermissionInteractor(),
             linkInteractor: InteractorFactory.shared.linkInteractor(),
             widgetsInteractor: InteractorFactory.shared.widgetsInteractor(),
@@ -335,7 +337,8 @@ final class ModuleInteractorFactory {
             localNotificationFetchInteractor: InteractorFactory.shared.localNotificationFetchInteractor(),
             appInfoInteractor: InteractorFactory.shared.appInfoInteractor(),
             trashInteractor: InteractorFactory.shared.trashingServiceInteractor(),
-            appStateInteractor: InteractorFactory.shared.appStateInteractor()
+            appStateInteractor: InteractorFactory.shared.appStateInteractor(),
+            mdmInteractor: InteractorFactory.shared.mdmInteractor()
         )
     }
 

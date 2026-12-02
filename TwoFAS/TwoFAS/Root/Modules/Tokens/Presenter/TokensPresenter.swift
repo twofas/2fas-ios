@@ -56,11 +56,16 @@ final class TokensPresenter {
         interactor.trashedServicesCount
     }
     
+    var syncStatus: TokensSyncStatus? {
+        interactor.syncStatus
+    }
+    
     init(flowController: TokensPlainFlowControlling, interactor: TokensModuleInteracting) {
         self.flowController = flowController
         self.interactor = interactor
         
         interactor.linkAction = { [weak self] in self?.handleLinkAction($0) }
+        interactor.syncStatusChanged = { [weak self] in self?.view?.updateSyncStatus() }
     }
     
     deinit {
@@ -90,6 +95,7 @@ extension TokensPresenter {
     
     func viewWillAppear() {
         Log("TokensPresenter - viewWillAppear")
+        interactor.startSyncStatusMonitoring()
         interactor.sync()
         appActiveActions()
         updateNewsIcon()

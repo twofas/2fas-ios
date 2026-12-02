@@ -44,10 +44,15 @@ extension MainRepositoryImpl {
     
     func setIntroductionAsShown() {
         userDefaultsRepository.setIntroductionAsShown()
+        _isFirstSessionAfterIntroduction = true
     }
     
     func introductionWasShown() -> Bool {
         userDefaultsRepository.introductionWasShown()
+    }
+    
+    var isFirstSessionAfterIntroduction: Bool {
+        _isFirstSessionAfterIntroduction
     }
     
     func setCrashlyticsDisabled(_ disabled: Bool) {

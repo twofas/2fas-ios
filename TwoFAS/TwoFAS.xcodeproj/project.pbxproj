@@ -232,6 +232,8 @@
 		C215084B30042CB3008B66E2 /* TFFailureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C215084930042CB3008B66E2 /* TFFailureView.swift */; };
 		C215084D30042E4C008B66E2 /* TFLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C215084C30042E4C008B66E2 /* TFLoadingView.swift */; };
 		C215084E30042E4C008B66E2 /* TFLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C215084C30042E4C008B66E2 /* TFLoadingView.swift */; };
+		C215085230042E4C008B66E2 /* TFSpinner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C215085130042E4C008B66E2 /* TFSpinner.swift */; };
+		C215085330042E4C008B66E2 /* TFSpinner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C215085130042E4C008B66E2 /* TFSpinner.swift */; };
 		C2153BC21FE9ABA6005FD297 /* CameraViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2153BBE1FE9ABA6005FD297 /* CameraViewController.swift */; };
 		C2153BC31FE9ABA6005FD297 /* CameraViewModelProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2153BBF1FE9ABA6005FD297 /* CameraViewModelProtocols.swift */; };
 		C2153BC51FE9B2BF005FD297 /* CameraActiveArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2153BC41FE9B2BF005FD297 /* CameraActiveArea.swift */; };
@@ -2158,6 +2160,7 @@
 		C2150846300429F0008B66E2 /* TFSuccessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFSuccessView.swift; sourceTree = "<group>"; };
 		C215084930042CB3008B66E2 /* TFFailureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFFailureView.swift; sourceTree = "<group>"; };
 		C215084C30042E4C008B66E2 /* TFLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFLoadingView.swift; sourceTree = "<group>"; };
+		C215085130042E4C008B66E2 /* TFSpinner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFSpinner.swift; sourceTree = "<group>"; };
 		C2153BBE1FE9ABA6005FD297 /* CameraViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CameraViewController.swift; sourceTree = "<group>"; };
 		C2153BBF1FE9ABA6005FD297 /* CameraViewModelProtocols.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CameraViewModelProtocols.swift; sourceTree = "<group>"; };
 		C2153BC41FE9B2BF005FD297 /* CameraActiveArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraActiveArea.swift; sourceTree = "<group>"; };
@@ -4910,6 +4913,7 @@
 				C21508433003C3D6008B66E2 /* TFToggleRow.swift */,
 				C2150846300429F0008B66E2 /* TFSuccessView.swift */,
 				C215084C30042E4C008B66E2 /* TFLoadingView.swift */,
+				C215085130042E4C008B66E2 /* TFSpinner.swift */,
 				C2B58A12302BAC8600E0FF36 /* TFRowContent.swift */,
 				C25ECA803005825900D46587 /* TFInstructionCard.swift */,
 				C2418F693006DCA6008B674A /* TFRowHeight.swift */,
@@ -8105,6 +8109,7 @@
 				C274C9FC2BAB8B92008E7212 /* ServiceMatchRules+.swift in Sources */,
 				C274C9FD2BAB8B92008E7212 /* Character+.swift in Sources */,
 				C215084D30042E4C008B66E2 /* TFLoadingView.swift in Sources */,
+				C215085230042E4C008B66E2 /* TFSpinner.swift in Sources */,
 				C274C9FE2BAB8B92008E7212 /* CoreDataMigrationVersion.swift in Sources */,
 				C274C9FF2BAB8B92008E7212 /* LogoType.swift in Sources */,
 				C274CA002BAB8B92008E7212 /* IconDescription.swift in Sources */,
@@ -8422,6 +8427,7 @@
 				C2E53B362B62DDAF008E1E70 /* Character+.swift in Sources */,
 				C2E53B1D2B62DDAF008E1E70 /* CoreDataMigrationVersion.swift in Sources */,
 				C215084E30042E4C008B66E2 /* TFLoadingView.swift in Sources */,
+				C215085330042E4C008B66E2 /* TFSpinner.swift in Sources */,
 				C2E53B342B62DDAF008E1E70 /* LogoType.swift in Sources */,
 				C2E53B312B62DDAF008E1E70 /* IconDescription.swift in Sources */,
 				C2E53B212B62DDAF008E1E70 /* ServiceExistenceStatus.swift in Sources */,

@@ -106,6 +106,7 @@ final class MainRepositoryImpl: MainRepository {
     var _openBackupExportOnAppear = false
     var _openAddServiceOnAppear = false
     var _focusSearchOnAppear = false
+    var _isFirstSessionAfterIntroduction = false
     
     // Cached values for higher pefrormance
     var cachedSortType: SortType?

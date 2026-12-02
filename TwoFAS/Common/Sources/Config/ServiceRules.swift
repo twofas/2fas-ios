@@ -30,6 +30,21 @@ public enum ServiceRules {
     public static let maxSectionNameLength: Int = 32
     public static let defaultTwoLetters = "MN"
     public static let appleWatchNameMaxLength = 32
+    /// Limit enforced by the server, which counts Unicode code points
+    public static let deviceNameMaxLength = 32
+    
+    public static func isDeviceNameTooLong(_ deviceName: String) -> Bool {
+        deviceName.unicodeScalars.count > deviceNameMaxLength
+    }
+    
+    /// Drops trailing characters until the name is accepted by the server
+    public static func limitedDeviceName(_ deviceName: String) -> String {
+        var name = deviceName
+        while isDeviceNameTooLong(name) {
+            name.removeLast()
+        }
+        return name.trimmingCharacters(in: .whitespaces)
+    }
     
     public static func isPrivateKeyTooShort(privateKey: String) -> Bool {
         privateKey.count < minKeyLength

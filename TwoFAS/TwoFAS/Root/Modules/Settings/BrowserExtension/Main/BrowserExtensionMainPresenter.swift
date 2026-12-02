@@ -27,7 +27,7 @@ final class BrowserExtensionMainPresenter {
     var showRenameNickname = false
 
     static let nicknameMinLength = 3
-    static let nicknameMaxLength = 60
+    static let nicknameMaxLength = ServiceRules.deviceNameMaxLength
 
     private let flowController: BrowserExtensionMainFlowControlling
     let interactor: BrowserExtensionMainModuleInteracting
@@ -69,7 +69,7 @@ extension BrowserExtensionMainPresenter {
 
     func isNicknameValid(_ value: String) -> Bool {
         let trimmed = value.trim()
-        return trimmed.count >= Self.nicknameMinLength && trimmed.count <= Self.nicknameMaxLength
+        return trimmed.count >= Self.nicknameMinLength && !ServiceRules.isDeviceNameTooLong(trimmed)
     }
 
     func handleServiceUnpairing(with id: String) {

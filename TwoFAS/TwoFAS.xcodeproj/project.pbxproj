@@ -942,6 +942,7 @@
 		C2AE5F862ADC8B0D00AED670 /* CodeParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28ECE9F1FEE8273000EBB9D /* CodeParser.swift */; };
 		C2AE5F882ADC8B2300AED670 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = C2AE5F872ADC8B2300AED670 /* SwiftProtobuf */; };
 		C2AEDE7B95A64F4B3B840A6D /* NetworkRequestSignerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A2CB633127AEDE7B95A64F /* NetworkRequestSignerTests.swift */; platformFilter = ios; };
+		C2AEDE7B95A64F4B3B840A6F /* DeviceNameRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A2CB633127AEDE7B95A651 /* DeviceNameRulesTests.swift */; platformFilter = ios; };
 		C2AEDE7B95A64F4B3B840A6E /* NetworkCallRetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A2CB633127AEDE7B95A650 /* NetworkCallRetryTests.swift */; platformFilter = ios; };
 		C2AF24792E7B5A9C001475AF /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF24782E7B5A9C001475AF /* AppState.swift */; };
 		C2AF24822E7C5FBB001475AF /* ExportQuestionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF24802E7C5FBB001475AF /* ExportQuestionView.swift */; };
@@ -2697,6 +2698,7 @@
 		C2A2255B293BFE1E00B76115 /* TokenInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenInteractor.swift; sourceTree = "<group>"; };
 		C2A283342186071200967022 /* AlertControllerPromptFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertControllerPromptFactory.swift; sourceTree = "<group>"; };
 		C2A2CB633127AEDE7B95A64F /* NetworkRequestSignerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkRequestSignerTests.swift; sourceTree = "<group>"; };
+		C2A2CB633127AEDE7B95A651 /* DeviceNameRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceNameRulesTests.swift; sourceTree = "<group>"; };
 		C2A2CB633127AEDE7B95A650 /* NetworkCallRetryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkCallRetryTests.swift; sourceTree = "<group>"; };
 		C2A2D23228F7513400B5D91E /* ExchangeDataFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangeDataFormat.swift; sourceTree = "<group>"; };
 		C2A2DA5B2FE548EE004FD390 /* NewsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsView.swift; sourceTree = "<group>"; };
@@ -5138,6 +5140,7 @@
 				4D2516B3E9C3A495C689AB44 /* TestabilitySmokeTests.swift */,
 				C2726DAE214D8DCD00F17977 /* RatingControllerTests.swift */,
 				C2A2CB633127AEDE7B95A64F /* NetworkRequestSignerTests.swift */,
+				C2A2CB633127AEDE7B95A651 /* DeviceNameRulesTests.swift */,
 				C2A2CB633127AEDE7B95A650 /* NetworkCallRetryTests.swift */,
 				C2ACF9E820A8A918003E0987 /* Info.plist */,
 				C2C9011730BCD7F800FD22D6 /* E2EPairLinkTests.swift */,
@@ -8288,6 +8291,7 @@
 				2837F22596AC71F84CCF0726 /* TestabilitySmokeTests.swift in Sources */,
 				C2726DAF214D8DCD00F17977 /* RatingControllerTests.swift in Sources */,
 				C2AEDE7B95A64F4B3B840A6D /* NetworkRequestSignerTests.swift in Sources */,
+				C2AEDE7B95A64F4B3B840A6F /* DeviceNameRulesTests.swift in Sources */,
 				C2AEDE7B95A64F4B3B840A6E /* NetworkCallRetryTests.swift in Sources */,
 				C2035D412938129000B94834 /* Mock.generated.swift in Sources */,
 			);

@@ -36,15 +36,7 @@ final class WebExtensionLocalDeviceNameInteractor {
 extension WebExtensionLocalDeviceNameInteractor: WebExtensionLocalDeviceNameInteracting {
     var currentDeviceName: String {
         if let savedDeviceName = mainRepository.savedDeviceName {
-            guard ServiceRules.isDeviceNameTooLong(savedDeviceName) else { return savedDeviceName }
-            // Names longer than the server accepts were saved by previous versions
-            let proposed = mainRepository.getProposedDeviceName
-            let limited = savedDeviceName.hasPrefix(proposed)
-                ? proposed
-                : ServiceRules.limitedDeviceName(savedDeviceName)
-            Log("WebExtensionLocalDeviceNameInteractor - device name too long, using: \(limited)", module: .interactor)
-            mainRepository.saveNewDeviceName(limited)
-            return limited
+            return savedDeviceName
         }
         let generated = mainRepository.getProposedDeviceName
         mainRepository.saveNewDeviceName(generated)

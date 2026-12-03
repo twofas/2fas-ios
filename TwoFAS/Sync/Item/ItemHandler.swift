@@ -539,7 +539,12 @@ private extension ItemHandler {
                 return try SealedRecord.recreate(
                     with: metadata,
                     type: .deletedService,
-                    content: DeletedServiceRecordContent(deletedAt: deletion.deletedAt),
+                    content: DeletedServiceRecordContent(
+                        deletedAt: deletion.deletedAt,
+                        // The record keeps the identifier it has when this device doesn't know it
+                        portableID: deletion.portableID
+                            ?? deletionHandler.servicePortableID(identifier: deletion.identifier)
+                    ),
                     syncKey: syncKey
                 )
             case .deletedSection:
@@ -602,7 +607,10 @@ private extension ItemHandler {
                     type: .deletedService,
                     recordName: deletion.recordName,
                     zoneID: zoneID,
-                    content: DeletedServiceRecordContent(deletedAt: deletion.deletedAt),
+                    content: DeletedServiceRecordContent(
+                        deletedAt: deletion.deletedAt,
+                        portableID: deletion.portableID
+                    ),
                     syncKey: syncKey
                 )
             case .deletedSection:
@@ -693,7 +701,11 @@ private extension ItemHandler {
                 )
                 guard let identifier = SyncDeletion.identifier(recordName: recordName) else { return }
                 deletionHandler.updateOrCreateService(
-                    SyncDeletion(identifier: identifier, deletedAt: content.deletedAt),
+                    SyncDeletion(
+                        identifier: identifier,
+                        deletedAt: content.deletedAt,
+                        portableID: content.portableID
+                    ),
                     metadata: metadata
                 )
             case .deletedSection:

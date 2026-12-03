@@ -90,20 +90,20 @@ final class DeletionLogger {
     
     /// The service was deleted – the record of its deletion has to be in the cloud
     func serviceDeleted(secret: String) {
-        log(.created, kind: .deletedService, value: secret.uppercased())
+        logService(.created, secret: secret)
     }
     
     /// The service was added or restored – the record of its deletion (if any) has to go
     func serviceExists(secret: String) {
-        log(.deleted, kind: .deletedService, value: secret.uppercased())
+        logService(.deleted, secret: secret)
     }
     
     func sectionDeleted(sectionID: String) {
-        log(.created, kind: .deletedSection, value: sectionID)
+        logSection(.created, sectionID: sectionID)
     }
     
     func sectionExists(sectionID: String) {
-        log(.deleted, kind: .deletedSection, value: sectionID)
+        logSection(.deleted, sectionID: sectionID)
     }
     
     /// A record of a deletion that is older than what is remembered – it's removed from the cloud
@@ -112,13 +112,21 @@ final class DeletionLogger {
         logHandler.log(entityID: deletion.recordName, actionType: .deleted, kind: kind)
     }
     
-    private func log(_ action: LogActionType, kind: RecordType, value: String) {
+    private func logService(_ action: LogActionType, secret: String) {
         guard zoneManager.usesSealedRecords, let identifierKey = syncEncryptionHandler.identifierKey else { return }
-        let recordKind: SyncRecordKind = kind == .deletedService ? .deletedService : .deletedSection
         logHandler.log(
-            entityID: identifierKey.recordName(of: value, kind: recordKind),
+            entityID: SyncIdentifierKey.recordName(identifier: identifierKey.deletedServiceIdentifier(secret: secret)),
             actionType: action,
-            kind: kind
+            kind: .deletedService
+        )
+    }
+
+    private func logSection(_ action: LogActionType, sectionID: String) {
+        guard zoneManager.usesSealedRecords, let identifierKey = syncEncryptionHandler.identifierKey else { return }
+        logHandler.log(
+            entityID: identifierKey.recordName(of: sectionID, kind: .deletedSection),
+            actionType: action,
+            kind: .deletedSection
         )
     }
 }

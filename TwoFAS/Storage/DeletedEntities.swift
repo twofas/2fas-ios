@@ -50,7 +50,8 @@ final class DeletedServiceEntity: NSManagedObject {
 
     /// The same hash as `ServiceEntity.secretHash` of the deleted service
     @NSManaged var secretHash: Data
-    /// The sealed secret – what identifies the service on other devices. Kept only until `syncID` is set.
+    /// The sealed `DeletedServiceSensitiveContent` – what identifies the service on other devices. The secret
+    /// is in it only until `syncID` is set; the portable identifier stays.
     @NSManaged var encryptedContent: Data?
     @NSManaged var deletedAt: Date
     /// The identifier of the deletion in the cloud, set by Sync
@@ -84,6 +85,12 @@ final class DeletedServiceEntity: NSManagedObject {
             // The identifier in the cloud doesn't change – the secret isn't needed again once it's there
             if entity.syncID == nil {
                 entity.encryptedContent = sealed
+            } else if entity.encryptedContent == nil {
+                entity.encryptedContent = sealedWithoutSecret(
+                    DeletedServiceSensitiveContent(secret: secret.uppercased()),
+                    secretHash: secretHash,
+                    on: context
+                )
             }
             return
         }
@@ -106,8 +113,11 @@ final class DeletedServiceEntity: NSManagedObject {
         guard let kept = records.first(where: { $0.syncID != nil }) ?? records.first else { return nil }
         for other in records where other !== kept {
             kept.deletedAt = max(kept.deletedAt, other.deletedAt)
-            if kept.syncID == nil, kept.encryptedContent == nil {
+            if kept.encryptedContent == nil, other.encryptedContent != nil {
                 kept.encryptedContent = other.encryptedContent
+                if kept.syncID != nil {
+                    kept.forgetSecret()
+                }
             }
             context.delete(other)
         }
@@ -156,12 +166,58 @@ final class DeletedServiceEntity: NSManagedObject {
 
     /// `nil` when the secret was already dropped or can't be decrypted
     @nonobjc var secret: String? {
+        content?.secret
+    }
+
+    /// `ServicePortableID` of the deleted service – the same on every device and platform. `nil` only for
+    /// a record that lost its content before the identifier was kept, or when it can't be decrypted.
+    @nonobjc var portableID: Data? {
+        content?.resolvedPortableID
+    }
+
+    /// The deletion is known by its identifiers from now on: the secret is removed, the portable identifier stays
+    @nonobjc func forgetSecret() {
+        guard let content else {
+            encryptedContent = nil
+            return
+        }
+        guard content.secret != nil else { return }
+        guard let context = managedObjectContext, let kept = content.withoutSecret else {
+            encryptedContent = nil
+            return
+        }
+        encryptedContent = Self.sealedWithoutSecret(kept, secretHash: secretHash, on: context)
+    }
+
+    @nonobjc private var content: DeletedServiceSensitiveContent? {
         guard let sealed = encryptedContent, let cipher = managedObjectContext?.localStorageCipher else { return nil }
         do {
-            return try Self.contentCodec.open(sealed, hashes: [secretHash], cipher: cipher).secret
+            return try Self.contentCodec.open(sealed, hashes: [secretHash], cipher: cipher)
         } catch {
             Log(
                 "\(Self.entityName) - can't open content: \(SealedEntity.describe(error))",
+                module: .storage,
+                severity: .error
+            )
+            return nil
+        }
+    }
+
+    /// The sealed content with the portable identifier only. `nil` (logged) when it can't be sealed – the record
+    /// is left without content then, never with the secret.
+    @nonobjc private static func sealedWithoutSecret(
+        _ content: DeletedServiceSensitiveContent,
+        secretHash: Data,
+        on context: NSManagedObjectContext
+    ) -> Data? {
+        guard let kept = content.withoutSecret else { return nil }
+        do {
+            guard let cipher = context.localStorageCipher else { throw SealedEntity.Failure.missingCipher }
+            try cipher.prepareForWriting()
+            return try contentCodec.seal(kept, hashes: [secretHash], cipher: cipher)
+        } catch {
+            Log(
+                "\(entityName) - can't keep the portable identifier: \(SealedEntity.describe(error))",
                 module: .storage,
                 severity: .error
             )

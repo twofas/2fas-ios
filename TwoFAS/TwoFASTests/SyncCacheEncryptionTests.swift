@@ -159,6 +159,32 @@ final class SyncCacheEncryptionTests: XCTestCase {
 
     // MARK: - Service cache
 
+    /// The cached record of a deleted service keeps its portable identifier – sealed, like the rest
+    func testDeletionCacheKeepsPortableIdentifierSealed() throws {
+        let handler = DeletionCacheHandler(coreDataStack: stack)
+        let identifier = Data(repeating: 5, count: SyncIdentifierKey.byteCount)
+        let portableID = ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP")
+        let deletedAt = Date(timeIntervalSinceReferenceDate: 720_000_000)
+
+        handler.updateOrCreateService(
+            SyncDeletion(identifier: identifier, deletedAt: deletedAt, portableID: portableID),
+            metadata: Data("metadata".utf8)
+        )
+        handler.save()
+
+        XCTAssertEqual(handler.listServices().map(\.portableID), [portableID])
+        XCTAssertEqual(handler.servicePortableID(identifier: identifier), portableID)
+        XCTAssertEqual(handler.listServicePortableIDs().map(\.portableID), [portableID])
+        XCTAssertNil(rawStoreBytes(name: "Sync", in: directory).range(of: portableID))
+        // A record read again without the identifier doesn't lose the one it had
+        handler.updateOrCreateService(
+            SyncDeletion(identifier: identifier, deletedAt: deletedAt.addingTimeInterval(10)),
+            metadata: Data("metadata".utf8)
+        )
+        XCTAssertEqual(handler.servicePortableID(identifier: identifier), portableID)
+        XCTAssertEqual(handler.listServices().map(\.deletedAt), [deletedAt.addingTimeInterval(10)])
+    }
+
     func testServiceCacheFindAndDeleteBySecret() {
         addService(secret: "abcdefgh")
 

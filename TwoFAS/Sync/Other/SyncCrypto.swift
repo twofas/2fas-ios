@@ -146,6 +146,19 @@ struct SyncIdentifierKey: Equatable {
             .lookupHash(for: value, context: kind.rawValue)
     }
 
+    /// The identifier of the deletion of a service, by its `ServicePortableID` – not by its secret: a deletion
+    /// that came without the secret (from a file, from another platform) gets the same identifier as the one
+    /// recorded on a device that had the service. The key of the cloud still takes part, so the name of the
+    /// record says nothing outside of it.
+    func deletedServiceIdentifier(portableID: Data) -> Data {
+        identifier(of: ServicePortableID.string(portableID), kind: .deletedService)
+    }
+
+    /// The identifier of the deletion of the service with `secret`
+    func deletedServiceIdentifier(secret: String) -> Data {
+        deletedServiceIdentifier(portableID: ServicePortableID.make(secret: secret))
+    }
+
     /// The record name of `value` as `kind`
     func recordName(of value: String, kind: SyncRecordKind) -> String {
         Self.recordName(identifier: identifier(of: value, kind: kind))

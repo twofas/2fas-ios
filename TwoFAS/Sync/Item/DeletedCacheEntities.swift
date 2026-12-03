@@ -30,6 +30,7 @@ import CommonWatch
 final class DeletedServiceCacheEntity: NSManagedObject {
     @nonobjc static let entityName = "DeletedServiceCacheEntity"
     @nonobjc private static let metadataDomain = Data("2fas.DeletedServiceCacheEntity.metadata.v1".utf8)
+    @nonobjc private static let portableIDDomain = Data("2fas.DeletedServiceCacheEntity.portableID.v1".utf8)
 
     @nonobjc static func request() -> NSFetchRequest<DeletedServiceCacheEntity> {
         NSFetchRequest<DeletedServiceCacheEntity>(entityName: entityName)
@@ -42,12 +43,15 @@ final class DeletedServiceCacheEntity: NSManagedObject {
         NSEntityDescription.insertNewObject(forEntityName: entityName, into: context) as! DeletedServiceCacheEntity
     }
 
-    /// The identifier of the deletion: the hash of the secret of the deleted service derived with
-    /// `SyncIdentifierKey` – also the name of the record
+    /// The identifier of the deletion: `SyncIdentifierKey.deletedServiceIdentifier(portableID:)` of the deleted
+    /// service – also the name of the record
     @NSManaged var identifier: Data
     @NSManaged var deletedAt: Date
     /// The system fields of the record, sealed with the local storage key
     @NSManaged var encryptedMetadata: Data?
+    /// `ServicePortableID` of the deleted service as its record has it, sealed with the local storage key.
+    /// `nil` for a record written without it.
+    @NSManaged var encryptedPortableID: Data?
 
     @nonobjc static func find(on context: NSManagedObjectContext, identifier: Data) -> [DeletedServiceCacheEntity] {
         let request = request()
@@ -70,6 +74,24 @@ final class DeletedServiceCacheEntity: NSManagedObject {
     @nonobjc var metadata: Data? {
         guard let encryptedMetadata, let cipher = managedObjectContext?.localStorageCipher else { return nil }
         return try? cipher.open(encryptedMetadata, associatedData: Self.metadataDomain + identifier)
+    }
+
+    /// `ServicePortableID` of the deleted service – what names it outside of this cloud. `nil` when the record
+    /// doesn't have it or it can't be opened.
+    @nonobjc var portableID: Data? {
+        guard let encryptedPortableID, let cipher = managedObjectContext?.localStorageCipher else { return nil }
+        return try? cipher.open(encryptedPortableID, associatedData: Self.portableIDDomain + identifier)
+    }
+
+    /// Set after `identifier` – it's sealed for it.
+    /// - Throws: When the identifier can't be sealed. Nothing is changed then.
+    @nonobjc func setPortableID(_ portableID: Data?) throws {
+        guard let portableID else {
+            encryptedPortableID = nil
+            return
+        }
+        guard let cipher = managedObjectContext?.localStorageCipher else { throw SealedEntity.Failure.missingCipher }
+        encryptedPortableID = try cipher.seal(portableID, associatedData: Self.portableIDDomain + identifier)
     }
 
     /// - Throws: When the system fields can't be sealed. Nothing is changed then.

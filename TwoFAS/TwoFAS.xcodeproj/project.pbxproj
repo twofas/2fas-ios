@@ -3187,6 +3187,7 @@
 		CBA89AFE92B644E0B5C0A58D /* SyncFormatBenchmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncFormatBenchmarkTests.swift; sourceTree = "<group>"; };
 		CE49577517C0CF6538C32CB1 /* SealedEntity.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SealedEntity.swift; sourceTree = "<group>"; };
 		D32997BD5507C079A98975D1 /* Sync6.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Sync6.xcdatamodel; sourceTree = "<group>"; };
+		D32997BE5507C079A98975D1 /* Sync7.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Sync7.xcdatamodel; sourceTree = "<group>"; };
 		D3AB0D46A8914DA78405EEC5 /* SyncModificationQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModificationQueueTests.swift; sourceTree = "<group>"; };
 		D4F1C0706B64EC2AF6EBCE23 /* SystemKeychainItemStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemKeychainItemStoreTests.swift; sourceTree = "<group>"; };
 		68418A0314F354CDBF3B07F6 /* MissingKeyPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingKeyPresenterTests.swift; sourceTree = "<group>"; };
@@ -12894,6 +12895,7 @@
 		C2EF401325582A7C0006735E /* Sync.xcdatamodeld */ = {
 			isa = XCVersionGroup;
 			children = (
+				D32997BE5507C079A98975D1 /* Sync7.xcdatamodel */,
 				D32997BD5507C079A98975D1 /* Sync6.xcdatamodel */,
 				C27E6FAB28FC463600AC9FD1 /* Sync5.xcdatamodel */,
 				C2794BAC2774EB7000301F1A /* Sync4.xcdatamodel */,
@@ -12901,7 +12903,7 @@
 				C205A8B7261B761500E00286 /* Sync2.xcdatamodel */,
 				C2EF401425582A7C0006735E /* Sync.xcdatamodel */,
 			);
-			currentVersion = D32997BD5507C079A98975D1 /* Sync6.xcdatamodel */;
+			currentVersion = D32997BE5507C079A98975D1 /* Sync7.xcdatamodel */;
 			path = Sync.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

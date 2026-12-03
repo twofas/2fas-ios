@@ -171,7 +171,7 @@ final class CommonItemHandler {
         let keepsLocalOnlyItems = !mirrorsTheVault
         return SyncedDeletions(
             services: services,
-            serviceIdentifier: { identifierKey.identifier(of: $0.uppercased(), kind: .deletedService) },
+            serviceIdentifier: { identifierKey.deletedServiceIdentifier(secret: $0) },
             sections: sections,
             keepsLocalOnlyItems: keepsLocalOnlyItems
         )
@@ -185,9 +185,13 @@ final class CommonItemHandler {
         }
         let services: [SyncDeletion] = commonServiceHandler.getAllServiceDeletions().compactMap { deletion in
             let identifier = deletion.syncID
-                ?? deletion.secret.map { identifierKey.identifier(of: $0.uppercased(), kind: .deletedService) }
+                ?? deletion.portableID.map { identifierKey.deletedServiceIdentifier(portableID: $0) }
             guard let identifier else { return nil }
-            return SyncDeletion(identifier: identifier, deletedAt: deletion.deletedAt)
+            return SyncDeletion(
+                identifier: identifier,
+                deletedAt: deletion.deletedAt,
+                portableID: deletion.portableID
+            )
         }
         let sections: [SyncDeletion] = commonSectionHandler.getAllSectionDeletions().map { deletion in
             SyncDeletion(

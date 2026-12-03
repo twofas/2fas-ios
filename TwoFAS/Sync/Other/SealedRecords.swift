@@ -187,10 +187,14 @@ struct SectionRecordContent: Codable, Equatable {
 }
 
 /// A `RecordType.deletedService` record: the service whose identifier is the name of the record was deleted. It
-/// holds nothing about the service itself – a device recognizes the service by deriving the same identifier from
-/// its secret.
+/// holds nothing that gives the service away – a device recognizes the service by deriving the same identifier
+/// from its secret.
 struct DeletedServiceRecordContent: Codable, Equatable {
     var deletedAt: Date
+    /// `ServicePortableID` of the deleted service: unlike the name of the record, it doesn't depend on the key
+    /// of this cloud, so the deletion can be carried elsewhere (a file, another platform). `nil` in the records
+    /// written without it.
+    var portableID: Data?
 }
 
 /// A `RecordType.deletedSection` record
@@ -203,13 +207,27 @@ struct DeletedSectionRecordContent: Codable, Equatable {
 
 /// The deletion of a service or a section, as Sync keeps it: found by its identifier (the name of its record).
 struct SyncDeletion: Hashable {
-    /// `SyncIdentifierKey.identifier(of:kind:)` of the deleted service (by its secret) or section (by its ID)
+    /// Of a deleted service: `SyncIdentifierKey.deletedServiceIdentifier(portableID:)`. Of a deleted section:
+    /// `SyncIdentifierKey.identifier(of:kind:)` of its ID.
     let identifier: Data
     let deletedAt: Date
     /// Only for a section
     let sectionID: String?
+    /// Only for a service: its `ServicePortableID`, when the device that recorded the deletion knew it. It
+    /// travels with the record and doesn't take part in comparing deletions.
+    let portableID: Data?
 
     let recordName: String
+
+    static func == (lhs: SyncDeletion, rhs: SyncDeletion) -> Bool {
+        lhs.identifier == rhs.identifier && lhs.deletedAt == rhs.deletedAt && lhs.sectionID == rhs.sectionID
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(identifier)
+        hasher.combine(deletedAt)
+        hasher.combine(sectionID)
+    }
 
     /// The deletion is older than what is remembered – it's removed everywhere
     func isExpired(now: Date = Date()) -> Bool {
@@ -218,10 +236,11 @@ struct SyncDeletion: Hashable {
 
     static let retention: TimeInterval = 365 * 24 * 60 * 60
 
-    init(identifier: Data, deletedAt: Date, sectionID: String? = nil) {
+    init(identifier: Data, deletedAt: Date, sectionID: String? = nil, portableID: Data? = nil) {
         self.identifier = identifier
         self.deletedAt = deletedAt
         self.sectionID = sectionID
+        self.portableID = portableID
         recordName = SyncIdentifierKey.recordName(identifier: identifier)
     }
 

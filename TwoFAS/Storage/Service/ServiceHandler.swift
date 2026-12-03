@@ -205,7 +205,12 @@ extension ServiceHandler: CommonServiceHandler {
     
     public func getAllServiceDeletions() -> [CommonServiceDeletion] {
         DeletedServiceEntity.listAll(on: coreDataStack.context).map {
-            CommonServiceDeletion(secret: $0.secret, syncID: $0.syncID, deletedAt: $0.deletedAt)
+            CommonServiceDeletion(
+                secret: $0.secret,
+                syncID: $0.syncID,
+                portableID: $0.portableID,
+                deletedAt: $0.deletedAt
+            )
         }
     }
     
@@ -323,9 +328,10 @@ extension ServiceHandler: CommonServiceHandler {
             }
             if let cloudDate = deletions.services[syncID] {
                 record.deletedAt = max(record.deletedAt, cloudDate)
-                // The cloud knows the deletion by its identifier – the secret isn't needed any more
+                // The cloud knows the deletion by its identifier – the secret isn't needed any more. The
+                // portable identifier stays: it's what names the service outside of this cloud
                 record.syncID = syncID
-                record.encryptedContent = nil
+                record.forgetSecret()
             } else if record.syncID != nil {
                 // The cloud knew it and doesn't have it any more: undone elsewhere or expired
                 context.delete(record)

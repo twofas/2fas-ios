@@ -68,11 +68,15 @@ public struct CommonServiceDeletion: Hashable {
     /// `nil` once the deletion is known to the cloud – `syncID` identifies it then
     public let secret: String?
     public let syncID: Data?
+    /// `ServicePortableID` of the deleted service – the same on every device and platform. `nil` only for
+    /// a deletion recorded before the identifier was kept.
+    public let portableID: Data?
     public let deletedAt: Date
     
-    public init(secret: String?, syncID: Data?, deletedAt: Date) {
+    public init(secret: String?, syncID: Data?, portableID: Data? = nil, deletedAt: Date) {
         self.secret = secret
         self.syncID = syncID
+        self.portableID = portableID
         self.deletedAt = deletedAt
     }
 }

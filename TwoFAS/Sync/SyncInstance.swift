@@ -366,7 +366,8 @@ public enum SyncInstance {
                 CoreDataMigrationVersion(rawValue: "Sync3"),
                 CoreDataMigrationVersion(rawValue: "Sync4"),
                 CoreDataMigrationVersion(rawValue: "Sync5"),
-                CoreDataMigrationVersion(rawValue: "Sync6")
+                CoreDataMigrationVersion(rawValue: "Sync6"),
+                CoreDataMigrationVersion(rawValue: "Sync7")
             ]) { fromVersion, _ in
                 // Called once per migration with the current version as the destination, so only the source matters
                 if requiresStateResetAfterMigration(from: fromVersion) {

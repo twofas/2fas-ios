@@ -722,15 +722,77 @@ extension StorageEncryptionTests {
         DeletedServiceEntity.record(on: context, secret: "SYNCEDSECRET", deletedAt: later.addingTimeInterval(-100))
         let deletion = try XCTUnwrap(DeletedServiceEntity.find(on: context, secret: "SYNCEDSECRET"))
         deletion.syncID = Data([1, 2, 3])
-        deletion.encryptedContent = nil
+        deletion.forgetSecret()
 
         DeletedServiceEntity.record(on: context, secret: "SYNCEDSECRET", deletedAt: later)
 
         XCTAssertEqual(DeletedServiceEntity.listAll(on: context).count, 1)
         XCTAssertEqual(deletion.deletedAt, later)
         XCTAssertEqual(deletion.syncID, Data([1, 2, 3]))
-        XCTAssertNil(deletion.encryptedContent)
         XCTAssertNil(deletion.secret)
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "SYNCEDSECRET"))
+    }
+
+    /// The identifier every client derives the same way – the vector is what the other platforms test against
+    func testPortableIdentifierOfServiceIsTheSameEverywhere() {
+        let expected = "ada46520482793041314cd7e87a883f8bce78ce24dac252bc3dd91aa52f12732"
+
+        XCTAssertEqual(ServicePortableID.string(ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP")), expected)
+        // However the secret was written down
+        XCTAssertEqual(ServicePortableID.string(ServicePortableID.make(secret: "jbsw y3dp-ehpk 3pxp==")), expected)
+        XCTAssertNotEqual(ServicePortableID.string(ServicePortableID.make(secret: "JBSWY3DPEHPK3PXQ")), expected)
+        // Nothing but the separators and the padding is dropped – secrets the app tells apart stay apart
+        XCTAssertNotEqual(ServicePortableID.make(secret: "SECRET0"), ServicePortableID.make(secret: "SECRET1"))
+        XCTAssertNotEqual(ServicePortableID.make(secret: "SECRET0"), ServicePortableID.make(secret: "SECRET"))
+        XCTAssertEqual(ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP").count, ServicePortableID.byteCount)
+    }
+
+    func testDeletionHasPortableIdentifierWhileItKeepsTheSecret() throws {
+        addService(secret: "PORTABLESECRET")
+        _ = try trash("PORTABLESECRET")
+
+        let deletion = try XCTUnwrap(DeletedServiceEntity.find(on: context, secret: "PORTABLESECRET"))
+        XCTAssertEqual(deletion.secret, "PORTABLESECRET")
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "PORTABLESECRET"))
+        XCTAssertEqual(
+            storage.service.getAllServiceDeletions().map(\.portableID),
+            [ServicePortableID.make(secret: "PORTABLESECRET")]
+        )
+    }
+
+    /// Forgetting the secret leaves what names the service on other devices and platforms – and nothing that
+    /// gives the secret back
+    func testForgettingSecretKeepsPortableIdentifier() throws {
+        DeletedServiceEntity.record(on: context, secret: "FORGOTTENSECRETMARKER", deletedAt: Date())
+        let deletion = try XCTUnwrap(DeletedServiceEntity.find(on: context, secret: "FORGOTTENSECRETMARKER"))
+
+        deletion.forgetSecret()
+
+        XCTAssertNil(deletion.secret)
+        XCTAssertNotNil(deletion.encryptedContent)
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "FORGOTTENSECRETMARKER"))
+        // Once more changes nothing
+        let sealed = deletion.encryptedContent
+        deletion.forgetSecret()
+        XCTAssertEqual(deletion.encryptedContent, sealed)
+    }
+
+    /// A record written before the portable identifier was kept has the secret only
+    func testPortableIdentifierIsDerivedForDeletionRecordedWithoutIt() throws {
+        let cipher = try XCTUnwrap(context.localStorageCipher)
+        DeletedServiceEntity.record(on: context, secret: "OLDERSECRET", deletedAt: Date())
+        let deletion = try XCTUnwrap(DeletedServiceEntity.find(on: context, secret: "OLDERSECRET"))
+        deletion.encryptedContent = try DeletedServiceEntity.contentCodec.seal(
+            DeletedServiceSensitiveContent(secret: "OLDERSECRET", portableID: nil),
+            hashes: [deletion.secretHash],
+            cipher: cipher
+        )
+
+        XCTAssertEqual(deletion.secret, "OLDERSECRET")
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "OLDERSECRET"))
+        deletion.forgetSecret()
+        XCTAssertNil(deletion.secret)
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "OLDERSECRET"))
     }
 
     func testExpiredDeletionsAreRemoved() {
@@ -1053,6 +1115,8 @@ extension StorageEncryptionTests {
         // Known to the cloud by its identifier – the secret isn't kept with it any more
         XCTAssertEqual(deletion.syncID, identifier("DELETEDSECRET"))
         XCTAssertNil(deletion.secret)
+        // What names the service outside of this cloud stays
+        XCTAssertEqual(deletion.portableID, ServicePortableID.make(secret: "DELETEDSECRET"))
         XCTAssertEqual(announced.created(), [])
         XCTAssertEqual(announced.deleted(), [])
     }

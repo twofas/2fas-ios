@@ -39,13 +39,26 @@ final class DeletionCacheHandler {
 
     func listServices() -> [SyncDeletion] {
         DeletedServiceCacheEntity.listAll(on: context)
-            .map { SyncDeletion(identifier: $0.identifier, deletedAt: $0.deletedAt) }
+            .map { SyncDeletion(identifier: $0.identifier, deletedAt: $0.deletedAt, portableID: $0.portableID) }
             .sorted { $0.recordName < $1.recordName }
+    }
+
+    /// `ServicePortableID` of every deleted service the cloud knows it for – what names the deletions on other
+    /// devices and platforms, also of the services this device never had
+    func listServicePortableIDs() -> [(portableID: Data, deletedAt: Date)] {
+        DeletedServiceCacheEntity.listAll(on: context).compactMap { entity in
+            entity.portableID.map { ($0, entity.deletedAt) }
+        }
     }
 
     /// The system fields of the record of the deletion. `nil` when it isn't cached or can't be opened.
     func serviceMetadata(identifier: Data) -> Data? {
         DeletedServiceCacheEntity.find(on: context, identifier: identifier).first?.metadata
+    }
+
+    /// `ServicePortableID` the cached record of the deletion has. `nil` when it isn't cached or has none.
+    func servicePortableID(identifier: Data) -> Data? {
+        DeletedServiceCacheEntity.find(on: context, identifier: identifier).first?.portableID
     }
 
     func updateOrCreateService(_ deletion: SyncDeletion, metadata: Data) {
@@ -54,6 +67,10 @@ final class DeletionCacheHandler {
         entity.identifier = deletion.identifier
         entity.deletedAt = deletion.deletedAt
         do {
+            // A record doesn't lose the identifier it had
+            if let portableID = deletion.portableID {
+                try entity.setPortableID(portableID)
+            }
             try entity.setMetadata(metadata)
         } catch {
             Log("DeletionCacheHandler - can't seal the metadata of a deletion", module: .cloudSync, severity: .error)

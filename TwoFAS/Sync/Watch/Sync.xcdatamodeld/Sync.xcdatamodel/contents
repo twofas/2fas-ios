@@ -11,6 +11,7 @@
     <entity name="DeletedServiceCacheEntity" representedClassName="DeletedServiceCacheEntity" syncable="YES">
         <attribute name="deletedAt" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="encryptedMetadata" optional="YES" attributeType="Binary"/>
+        <attribute name="encryptedPortableID" optional="YES" attributeType="Binary"/>
         <attribute name="identifier" attributeType="Binary"/>
         <fetchIndex name="byIdentifier">
             <fetchIndexElement property="identifier" type="Binary" order="ascending"/>

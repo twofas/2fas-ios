@@ -387,6 +387,64 @@ final class SyncCryptoTests: XCTestCase {
         )
     }
 
+    /// The deletion of a service is named by its portable identifier – whoever has only that (no secret) gets the
+    /// same name as a device that had the service
+    func testDeletionOfServiceIsNamedByItsPortableIdentifier() {
+        let key = SyncIdentifierKey.generate()
+        let portableID = ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP")
+
+        XCTAssertEqual(
+            key.deletedServiceIdentifier(portableID: portableID),
+            key.deletedServiceIdentifier(secret: "jbswy3dpehpk3pxp")
+        )
+        XCTAssertEqual(key.deletedServiceIdentifier(portableID: portableID).count, SyncIdentifierKey.byteCount)
+        // The key of the cloud takes part: the name isn't the portable identifier and differs between clouds
+        XCTAssertNotEqual(key.deletedServiceIdentifier(portableID: portableID), portableID)
+        XCTAssertNotEqual(
+            key.deletedServiceIdentifier(portableID: portableID),
+            SyncIdentifierKey.generate().deletedServiceIdentifier(portableID: portableID)
+        )
+        // Not the name of the record of the service itself
+        XCTAssertNotEqual(
+            key.deletedServiceIdentifier(secret: "JBSWY3DPEHPK3PXP"),
+            key.identifier(of: "JBSWY3DPEHPK3PXP", kind: .service)
+        )
+    }
+
+    /// The record of a deleted service carries the identifier that doesn't depend on the key of the cloud
+    func testDeletedServiceRecordCarriesPortableIdentifier() throws {
+        let portableID = ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP")
+        let deletedAt = Date(timeIntervalSinceReferenceDate: 720_000_000)
+        let record = try SealedRecord.create(
+            type: .deletedService,
+            recordName: "deletion-portable",
+            zoneID: zoneID,
+            content: DeletedServiceRecordContent(deletedAt: deletedAt, portableID: portableID),
+            syncKey: syncKey
+        )
+
+        let content = try SealedRecord.content(of: record, as: DeletedServiceRecordContent.self, syncKey: syncKey)
+
+        XCTAssertEqual(content, DeletedServiceRecordContent(deletedAt: deletedAt, portableID: portableID))
+        // A record written without it still opens
+        let older = try SealedRecord.create(
+            type: .deletedService,
+            recordName: "deletion-older",
+            zoneID: zoneID,
+            content: DeletedServiceRecordContent(deletedAt: deletedAt),
+            syncKey: syncKey
+        )
+        XCTAssertNil(
+            try SealedRecord.content(of: older, as: DeletedServiceRecordContent.self, syncKey: syncKey).portableID
+        )
+        // It travels with the deletion without making it another one
+        let identifier = Data(repeating: 7, count: SyncIdentifierKey.byteCount)
+        XCTAssertEqual(
+            SyncDeletion(identifier: identifier, deletedAt: deletedAt, portableID: portableID),
+            SyncDeletion(identifier: identifier, deletedAt: deletedAt)
+        )
+    }
+
     /// The sealed field of one record doesn't open in another one
     func testSealedContentCanNotBeMovedToAnotherRecord() throws {
         let content = DeletedServiceRecordContent(deletedAt: Date(timeIntervalSinceReferenceDate: 720_000_000))

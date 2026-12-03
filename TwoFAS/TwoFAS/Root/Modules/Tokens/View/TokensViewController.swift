@@ -53,7 +53,8 @@ final class TokensViewController: UIViewController {
     private(set) var dataSource: UICollectionViewDiffableDataSource<TokensSection, TokenCell>!
     
     let headerHeight: CGFloat = 44
-    private static let searchTransitioningLayoutAnimationDuration: TimeInterval = 0.3
+    /// The safe area's top inset seen last, to tell how far a change moved it.
+    private var safeAreaTop: CGFloat = 0
     let emptySearchScreenView = TokensViewEmptySearchScreen()
 
     let emptyListModel = TokensEmptyListModel()
@@ -149,15 +150,16 @@ final class TokensViewController: UIViewController {
     
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        // The search bar's presentation moves the safe area in one step; animating the layout keeps
-        // views pinned to it (the floating header) moving with the bar. Only while the header is shown:
-        // with the list at its top the forced layout ends the dismissal under a collapsed title and the
-        // large title then comes back in a single jump.
-        if isSearchTransitioning && !floatingHeader.isHidden {
-            UIView.animate(withDuration: Self.searchTransitioningLayoutAnimationDuration) {
-                self.view.layoutIfNeeded()
-            }
-        }
+        let shift = view.safeAreaInsets.top - safeAreaTop
+        safeAreaTop = view.safeAreaInsets.top
+        // Presenting or dismissing the search bar moves the safe area in one step, with UIKit animations
+        // disabled, while the bar slides to its new place. The floating header pinned to the safe area
+        // is laid out at its new place at once and springs there from where it was, following the bar.
+        // Only while the header is shown: with the list at its top the forced layout ends the dismissal
+        // under a collapsed title and the large title then comes back in a single jump.
+        guard isSearchTransitioning, !floatingHeader.isHidden, shift != 0 else { return }
+        view.layoutIfNeeded()
+        floatingHeader.spring(from: -shift)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

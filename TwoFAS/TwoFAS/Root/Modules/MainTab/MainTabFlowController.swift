@@ -178,6 +178,12 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         )
         NotificationCenter.default.addObserver(
             self,
+            selector: #selector(userLoggedIn),
+            name: .userLoggedIn,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
             selector: #selector(updateSyncErrorBadge),
             name: .syncErrorDidChange,
             object: nil
@@ -423,6 +429,16 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
     }
 
     @objc
+    private func userLoggedIn() {
+        guard shouldFocusSearchOnActivation else { return }
+        shouldFocusSearchOnActivation = false
+        guard selectedTab === tokensTab else { return }
+        NextFrame.run {
+            NotificationCenter.default.post(name: .activeSearchShouldFocus, object: nil)
+        }
+    }
+
+    @objc
     private func notifyAppBecameActive() {
         var focusSearch = false
         if !appState.isLockScreenActive {
@@ -462,5 +478,27 @@ extension MainTabSidebarViewController: UITabBarControllerDelegate {
                 onSelect?(path)
             }
         }
+    }
+}
+
+/// Runs a block once, on the next frame: after the current run loop turn has committed what it
+/// set off on screen.
+private final class NextFrame: NSObject {
+    private let block: () -> Void
+
+    private init(_ block: @escaping () -> Void) {
+        self.block = block
+    }
+
+    static func run(_ block: @escaping () -> Void) {
+        // The display link keeps its target until invalidated.
+        CADisplayLink(target: NextFrame(block), selector: #selector(fire))
+            .add(to: .main, forMode: .common)
+    }
+
+    @objc
+    private func fire(_ link: CADisplayLink) {
+        link.invalidate()
+        block()
     }
 }

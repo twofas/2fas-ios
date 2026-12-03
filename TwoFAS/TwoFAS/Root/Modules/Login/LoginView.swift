@@ -244,6 +244,8 @@ struct LoginView: View {
 private final class PreviewLoginFlowController: LoginFlowControlling {
     func toClose() {}
     func toLoggedIn() {}
+    func toHoldKeyboard(ready: Callback?) { ready?() }
+    func toReleaseKeyboard() {}
 }
 
 private final class PreviewLoginInteractor: LoginModuleInteracting {
@@ -253,6 +255,7 @@ private final class PreviewLoginInteractor: LoginModuleInteracting {
     let codeLength = 4
     let availableBiometryType: BiometryType = .faceID
     let isAppInBackground = false
+    let isActiveSearchEnabled = false
 
     func willPromptBiometryOnAppear(for loginType: LoginType) -> Bool { false }
     func verify(numbers: [Int]) -> Bool { false }

@@ -399,7 +399,8 @@ final class ModuleInteractorFactory {
             loginInteractor: InteractorFactory.shared.loginInteractor(),
             appLockStateInteractor: InteractorFactory.shared.appLockStateInteractor(),
             appStateInteractor: InteractorFactory.shared.appStateInteractor(),
-            protectionInteractor: InteractorFactory.shared.protectionInteractor()
+            protectionInteractor: InteractorFactory.shared.protectionInteractor(),
+            appearanceInteractor: InteractorFactory.shared.appearanceInteractor()
         )
     }
 

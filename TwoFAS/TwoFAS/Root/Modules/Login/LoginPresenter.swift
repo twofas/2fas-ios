@@ -94,6 +94,10 @@ final class LoginPresenter {
     }
     /// Whether the prompt `isAuthenticating` stands for was started from the biometry key.
     private var promptIsUserInitiated = false
+    /// `true` from the moment the keyboard is held for a biometry prompt until it is let go: the
+    /// prompt fails, the app goes to the background, or no prompt comes after all. See
+    /// `holdKeyboardForActiveSearch`.
+    private var holdsKeyboard = false
     /// Pause before the keypad's next entrance: the keypad's own after a biometry prompt,
     /// the splash exit's beat when the keypad comes in with the rest of the screen.
     private(set) var keypadEntranceDelay: TimeInterval = PINKeyboard.entranceDelay
@@ -129,6 +133,13 @@ final class LoginPresenter {
                 self,
                 selector: #selector(didBecomeActive),
                 name: UIApplication.didBecomeActiveNotification,
+                object: nil
+            )
+        notificationCenter
+            .addObserver(
+                self,
+                selector: #selector(willEnterForeground),
+                name: UIApplication.willEnterForegroundNotification,
                 object: nil
             )
         notificationCenter
@@ -191,10 +202,17 @@ private extension LoginPresenter {
         promptIsUserInitiated = userInitiated
         keypadEntranceDelay = PINKeyboard.entranceDelay
         isAuthenticating = true
+        holdKeyboardForActiveSearch { [weak self] in
+            self?.promptBiometry(userInitiated: userInitiated)
+        }
+    }
+
+    func promptBiometry(userInitiated: Bool) {
         interactor.verifyUsingBiometry(reason: reason, userInitiated: userInitiated) { [weak self] result in
             guard let self else { return }
             guard result else {
                 isAuthenticating = false
+                releaseKeyboard()
                 // An automatic prompt over the splash has failed: time for the keypad. In the
                 // background nothing is seen; `isVisible()` decides again on return.
                 if !interactor.isAppInBackground {
@@ -216,6 +234,7 @@ private extension LoginPresenter {
                     // this unlock is void and the return starts over.
                     guard !interactor.isLoggedOut else {
                         isAuthenticating = false
+                        releaseKeyboard()
                         clearPIN()
                         return
                     }
@@ -223,6 +242,30 @@ private extension LoginPresenter {
                 }
             }
         }
+    }
+
+    /// Since iOS 27 the keyboard doesn't come up while the app is inactive, and a biometry
+    /// prompt leaves the app inactive for over a second after it succeeds, while the system
+    /// takes the prompt away; the search bar focused on unlock (active search) waited all that
+    /// time. A keyboard that is already up stays, though, and a text field in the same window
+    /// takes it over at once. So before the prompt the app's window puts up an input nobody
+    /// sees, and the keyboard counts as up. The prompt waits for it, a moment at most: started
+    /// earlier, it keeps the input from coming up. On a return to the foreground the input is
+    /// asked for as the app comes back, see `willEnterForeground`, and is usually up by the
+    /// time of the prompt. A failed prompt lets the input go.
+    func holdKeyboardForActiveSearch(then prompt: Callback? = nil) {
+        guard #available(iOS 27, *), loginType == .login, interactor.isActiveSearchEnabled else {
+            prompt?()
+            return
+        }
+        holdsKeyboard = true
+        flowController.toHoldKeyboard(ready: prompt)
+    }
+
+    func releaseKeyboard() {
+        guard holdsKeyboard else { return }
+        holdsKeyboard = false
+        flowController.toReleaseKeyboard()
     }
 
     /// The view animates this direction on its own: the logo lifts into the header while the
@@ -296,6 +339,16 @@ private extension LoginPresenter {
         return T.Security.tooManyAttemptsError
     }
     
+    /// The prompt on return waits for `didBecomeActive`, and the input it needs first, see
+    /// `holdKeyboardForActiveSearch`, starts coming up now: by then it is usually up.
+    @objc
+    func willEnterForeground() {
+        guard !isAuthenticating, !isResetVisible, interactor.willPromptBiometryOnAppear(for: loginType) else {
+            return
+        }
+        holdKeyboardForActiveSearch()
+    }
+
     @objc
     func didBecomeActive() {
         isVisible()
@@ -307,6 +360,7 @@ private extension LoginPresenter {
     /// the prompt over it, as a cold start does.
     @objc
     func didEnterBackground() {
+        releaseKeyboard()
         guard loginType == .login, interactor.willPromptBiometryOnAppear(for: loginType) else { return }
         // The splash has no place for a wrong-PIN note, and its timer would not run in
         // the background anyway.
@@ -329,6 +383,7 @@ private extension LoginPresenter {
         guard !isAuthenticating else { return }
         guard !isResetVisible else { return }
         if interactor.isLocked {
+            releaseKeyboard()
             lockedState()
             leaveSplash()
         } else if interactor.willPromptBiometryOnAppear(for: loginType) {
@@ -337,6 +392,7 @@ private extension LoginPresenter {
             // link defers the answer by a second.
             biometry()
         } else {
+            releaseKeyboard()
             leaveSplash()
         }
     }

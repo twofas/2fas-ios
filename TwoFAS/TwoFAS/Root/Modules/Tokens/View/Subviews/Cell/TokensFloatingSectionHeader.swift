@@ -93,4 +93,23 @@ final class TokensFloatingSectionHeader: UIView {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         header.frame.contains(point)
     }
+
+    /// Shows the header `offset` points away from where it is laid out and lets it spring into place,
+    /// at the pace the navigation bar settles at when the search bar is presented or dismissed.
+    /// The animation is an explicit, additive layer animation: it adds to the push offset, starts in the
+    /// same frame as the bar's, and runs even where UIKit animations are disabled, which is where the
+    /// safe area changes.
+    func spring(from offset: CGFloat) {
+        let animation = CASpringAnimation(perceptualDuration: Self.springDuration, bounce: 0)
+        animation.keyPath = "transform.translation.y"
+        animation.fromValue = offset
+        animation.toValue = 0
+        animation.isAdditive = true
+        animation.duration = animation.settlingDuration
+        // No key: a new spring stacks on one still running instead of cutting it off.
+        layer.add(animation, forKey: nil)
+    }
+
+    /// Matches the navigation bar's own spring when the search bar comes and goes.
+    private static let springDuration: TimeInterval = 0.25
 }

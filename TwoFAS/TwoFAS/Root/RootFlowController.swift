@@ -229,6 +229,7 @@ extension RootFlowController: RootFlowControlling {
     }
     
     func toRemoveLogin() {
+        viewController.releaseKeyboard()
         loginViewController = nil
         loginWindow.rootViewController?.view.removeFromSuperview()
         loginWindow.endEditing(true)
@@ -265,11 +266,37 @@ extension RootFlowController: LoginFlowControllerParent {
         toRemoveLogin()
     }
     
+    /// The app's window takes the key window for the hold, with the lock screen still on top:
+    /// the input comes up only in the key window, and stays up only for a text field in the
+    /// same window.
+    func loginHoldKeyboard(ready: Callback?) {
+        guard viewController.canHoldKeyboard else {
+            ready?()
+            return
+        }
+        window?.makeKey()
+        viewController.holdKeyboard(ready: ready)
+    }
+
+    func loginReleaseKeyboard() {
+        viewController.releaseKeyboard()
+        // The key window goes back to the lock screen, with its keypad's hardware keys.
+        if loginViewController != nil {
+            loginWindow.makeKey()
+        }
+    }
+
     func loginLoggedIn() {
         // The app comes in underneath first; the lock screen then flies away over it, the way
         // the cover and the introduction do, and the window goes once it is out of sight.
         let login = loginViewController
         loginViewController = nil
+        // The lock screen keeps its place on top (window level) while it flies away, but the app
+        // takes the key window right away: the keyboard only comes up for a responder in the key
+        // window, so the search bar focused on unlock (active search) doesn't wait for the exit.
+        if login != nil {
+            window?.makeKey()
+        }
         viewController.presenter.handleUserWasLoggedIn()
         guard let login else { return }
         flyAway(login.view) { [weak self] in

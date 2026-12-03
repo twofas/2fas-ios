@@ -41,6 +41,8 @@ protocol LoginModuleInteracting: AnyObject {
     /// `true` while the app is in the background, e.g. when this screen is being prepared as
     /// the lock cover; no biometry prompt can be shown then.
     var isAppInBackground: Bool { get }
+    /// `true` when the search bar is focused as the app comes in (active search).
+    var isActiveSearchEnabled: Bool { get }
 
     func verify(numbers: [Int]) -> Bool
     func verifyUsingBiometry(reason: String, userInitiated: Bool, completion: @escaping (Bool) -> Void)
@@ -51,17 +53,20 @@ final class LoginModuleInteractor {
     private let appLockStateInteractor: AppLockStateInteracting
     private let appStateInteractor: AppStateInteracting
     private let protectionInteractor: ProtectionInteracting
+    private let appearanceInteractor: AppearanceInteracting
 
     init(
         loginInteractor: LoginInteracting,
         appLockStateInteractor: AppLockStateInteracting,
         appStateInteractor: AppStateInteracting,
-        protectionInteractor: ProtectionInteracting
+        protectionInteractor: ProtectionInteracting,
+        appearanceInteractor: AppearanceInteracting
     ) {
         self.loginInteractor = loginInteractor
         self.appLockStateInteractor = appLockStateInteractor
         self.appStateInteractor = appStateInteractor
         self.protectionInteractor = protectionInteractor
+        self.appearanceInteractor = appearanceInteractor
     }
 }
 
@@ -104,6 +109,10 @@ extension LoginModuleInteractor: LoginModuleInteracting {
 
     var isAppInBackground: Bool {
         UIApplication.shared.applicationState == .background
+    }
+
+    var isActiveSearchEnabled: Bool {
+        appearanceInteractor.isActiveSearchEnabled
     }
 
     func verify(numbers: [Int]) -> Bool {

@@ -18,6 +18,7 @@
 //
 
 import SwiftUI
+import Common
 
 /// Timing and geometry of the hand-over from the login screen to the app. The login screen
 /// grows towards the viewer and fades out; the app underneath comes into focus, fades up and
@@ -58,11 +59,26 @@ protocol LoginFlowControllerParent: AnyObject {
     /// The user is in: show the app. The lock screen's parent sends the screen off over the
     /// app and releases its window afterwards.
     func loginLoggedIn()
+    /// Puts up the input `LoginPresenter.holdKeyboardForActiveSearch` speaks of, unless it is up
+    /// already, and calls `ready` once it is up, or once there is no point waiting any longer.
+    func loginHoldKeyboard(ready: Callback?)
+    /// Lets go of the input `loginHoldKeyboard` put up, unless the app has taken it over.
+    func loginReleaseKeyboard()
+}
+
+extension LoginFlowControllerParent {
+    func loginHoldKeyboard(ready: Callback?) {
+        ready?()
+    }
+
+    func loginReleaseKeyboard() {}
 }
 
 protocol LoginFlowControlling: AnyObject {
     func toClose()
     func toLoggedIn()
+    func toHoldKeyboard(ready: Callback?)
+    func toReleaseKeyboard()
 }
 
 final class LoginFlowController: FlowController {
@@ -118,5 +134,17 @@ extension LoginFlowController: LoginFlowControlling {
     
     func toLoggedIn() {
         parent?.loginLoggedIn()
+    }
+
+    func toHoldKeyboard(ready: Callback?) {
+        guard let parent else {
+            ready?()
+            return
+        }
+        parent.loginHoldKeyboard(ready: ready)
+    }
+
+    func toReleaseKeyboard() {
+        parent?.loginReleaseKeyboard()
     }
 }

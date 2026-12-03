@@ -19,7 +19,6 @@
 
 import UIKit
 import DeviceKit
-import Common
 
 extension MainRepositoryImpl {
     var getProposedDeviceName: String {
@@ -27,13 +26,10 @@ extension MainRepositoryImpl {
         
         let device = Device.current
         if case Device.unknown = device {
-            return ServiceRules.limitedDeviceName(name)
+            return name
+        } else {
+            return "\(device) (\(name))"
         }
-        let fullName = "\(device) (\(name))"
-        if ServiceRules.isDeviceNameTooLong(fullName) {
-            return ServiceRules.limitedDeviceName("\(device)")
-        }
-        return fullName
     }
     
     var savedDeviceName: String? {

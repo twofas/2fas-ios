@@ -126,6 +126,7 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
     private weak var settingsViewController: SettingsViewController?
 
     private let appState = InteractorFactory.shared.appStateInteractor()
+    private let syncError = InteractorFactory.shared.syncErrorInteractor()
     private var didPerformInitialActiveNotify = false
 
     /// The slot of the hidden search tab: a circle trailing the floating tab
@@ -173,6 +174,12 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
             self,
             selector: #selector(appDidEnterBackground),
             name: UIApplication.didEnterBackgroundNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(updateSyncErrorBadge),
+            name: .syncErrorDidChange,
             object: nil
         )
 
@@ -308,6 +315,22 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         NotificationCenter.default.removeObserver(self)
     }
 
+    /// A dot on the Settings tab while the error that ended the backup is kept – the Backup screen shows it
+    @objc
+    private func updateSyncErrorBadge() {
+        guard syncError.syncError != nil else {
+            settingsTab?.badgeValue = nil
+            return
+        }
+        if #available(iOS 26.0, *) {
+            // The system badge without a text is a dot
+            settingsTab?.badgeValue = ""
+        } else {
+            // The branded tab bar draws the text of a badge in the brand colour, on no background
+            settingsTab?.badgeValue = "●"
+        }
+    }
+
     func configure(
         tokensNavigationController: UINavigationController,
         settingsViewController: SettingsViewController
@@ -328,6 +351,7 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
 
         self.tokensTab = tokensTab
         self.settingsTab = settingsTab
+        updateSyncErrorBadge()
 
         var allTabs: [UITab] = [tokensTab, settingsTab]
         if #available(iOS 26.0, *) {

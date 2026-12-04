@@ -157,11 +157,11 @@ final class CloudHandler: CloudHandlerType {
     var purgeUserEncryptionKey: Callback?
     var setSystemEncryption: SetSystemEncryption?
     
-    private let cloudAvailability: CloudAvailability
+    private let cloudAvailability: CloudAvailabilityChecking
     private let syncHandler: SyncHandler
     private let clearHandler: ClearHandler
     private let itemHandler: ItemHandler
-    private let cloudKit: CloudKit
+    private let cloudKit: CloudKitSyncing
     private let mergeHandler: MergeHandler
     private let migrationHandler: MigrationHandling
     private let requirementCheckHandler: RequirementCheckHandling
@@ -188,10 +188,10 @@ final class CloudHandler: CloudHandlerType {
     var userToggledState: UserToggledState?
     
     init(
-        cloudAvailability: CloudAvailability,
+        cloudAvailability: CloudAvailabilityChecking,
         syncHandler: SyncHandler,
         itemHandler: ItemHandler,
-        cloudKit: CloudKit,
+        cloudKit: CloudKitSyncing,
         mergeHandler: MergeHandler,
         migrationHandler: MigrationHandling,
         requirementCheckHandler: RequirementCheckHandling,
@@ -298,7 +298,10 @@ final class CloudHandler: CloudHandlerType {
         case .disabledNotAvailable:
             Log("Cloud Handler - Can't enable if cloud is not available", module: .cloudSync)
         case .unknown:
-            Log("Cloud Handler - Can't enable - state unknown", module: .cloudSync)
+            Log("Cloud Handler - enable and state is unknown - enabling after check!", module: .cloudSync)
+            setEnabled()
+            userToggledState?(true)
+            checkState()
         }
     }
     
@@ -460,6 +463,16 @@ final class CloudHandler: CloudHandlerType {
         case .available:
             if isEnabled {
                 sync()
+            } else if case .enabled = currentState {
+                // A sync started with a password or a key that was just given: the backup is saved as turned
+                // on only once it ends well. Taken for a backup that is off, it would never be saved as on –
+                // shown as working, and off after the app is started again.
+                Log("Cloud Handler - a sync with a given key is in progress, state kept", module: .cloudSync)
+            } else if case .disabledNotAvailable(let reason) = currentState, reason.isStopOfTheBackup {
+                // iCloud being available says nothing about what the backup stopped on (a missing key or
+                // password, a newer version): the reason stays until the user turns the backup on or off.
+                // Replaced with "turned off", the backup would look as if the user had done it.
+                Log("Cloud Handler - the backup was stopped, the reason is kept", module: .cloudSync)
             } else {
                 currentState = .disabledAvailable
             }

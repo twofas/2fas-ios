@@ -56,6 +56,8 @@ struct SettingsMenuCell: Identifiable {
     let action: Action?
     let isEnabled: Bool
     let rememberPosition: Bool
+    /// A dot next to the arrow: something behind this row needs the user's attention
+    let showsBadge: Bool
 
     init(
         icon: Icon? = nil,
@@ -64,8 +66,10 @@ struct SettingsMenuCell: Identifiable {
         accessory: AccessoryKind? = nil,
         action: Action? = nil,
         isEnabled: Bool = true,
-        rememberPosition: Bool = true
+        rememberPosition: Bool = true,
+        showsBadge: Bool = false
     ) {
+        self.showsBadge = showsBadge
         self.icon = icon
         self.title = title
         self.info = info

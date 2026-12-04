@@ -201,6 +201,17 @@ final class SyncHandler {
     
     func firstStart() {
         Log("SyncHandler - first start!", module: .cloudSync)
+        // A sync in progress is called off, with its operation: it asked the cloud only for what was new, and
+        // its answer – nothing, most of the time – would land on the cache emptied here and be taken for the
+        // whole of the vault: a clean cloud, started again with a new key over what is there
+        if isSyncing {
+            Log("SyncHandler - first start during a sync, calling it off", module: .cloudSync)
+        }
+        currentRun = nil
+        vaultCheckRetry = nil
+        isSyncing = false
+        applyingChanges = false
+        cloudKit.clear()
         SyncStoreIntegrity.startFromScratch(on: syncContext(), isDeferred: isSyncDeferred) {
             logHandler.deleteAll()
             itemHandler.purge()

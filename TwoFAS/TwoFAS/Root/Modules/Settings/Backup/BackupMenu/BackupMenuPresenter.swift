@@ -18,10 +18,19 @@
 //
 
 import UIKit
+import Data
 
 @Observable
 final class BackupMenuPresenter {
     var sections: [BackupMenuSection] = []
+    /// What the frame with the error that ended the backup says; `nil` when there is nothing to show
+    private(set) var syncErrorMessage: String?
+    
+    /// How long the frame stays after a new sync cleared the error. A sync that fails at once (no access to
+    /// iCloud) brings the next error within this time: the frame then only changes what it says, instead of
+    /// starting to disappear and coming back.
+    @ObservationIgnored var syncErrorHideDelay: TimeInterval = 0.7
+    @ObservationIgnored private var pendingSyncErrorHide: DispatchWorkItem?
 
     private let flowController: BackupMenuFlowControlling
     let interactor: BackupMenuModuleInteracting
@@ -51,6 +60,12 @@ final class BackupMenuPresenter {
             name: .syncCompletedSuccessfuly,
             object: nil
         )
+        center.addObserver(
+            self,
+            selector: #selector(handleSyncErrorChanged),
+            name: .syncErrorDidChange,
+            object: nil
+        )
     }
 
     deinit {
@@ -60,6 +75,8 @@ final class BackupMenuPresenter {
     func viewWillAppear() {
         interactor.startMonitoring()
         reload()
+        cancelPendingSyncErrorHide()
+        syncErrorMessage = interactor.syncError?.description
 
         if interactor.openBackupExportOnAppear {
             interactor.setOpenBackupExportOnAppear(false)
@@ -99,6 +116,30 @@ final class BackupMenuPresenter {
             interactor.toggleBackup()
         }
     }
+    
+    /// The error is about keys that are missing: there is a screen that says what can be done about it
+    var canResolveSyncError: Bool {
+        switch interactor.syncError {
+        case .encryptionError(.missingSystemKey), .encryptionError(.missingUserKey),
+                .encryptionError(.missingAllKeys):
+            true
+        default:
+            false
+        }
+    }
+    
+    /// The button of the frame: the main screen checks the backup again and shows what can be done about the keys
+    func handleResolveSyncError() {
+        NotificationCenter.default.post(name: .syncKeyProblemResolutionRequested, object: nil)
+    }
+    
+    /// The "X" of the frame: the error is forgotten – and the badges with it
+    func handleDismissSyncError() {
+        cancelPendingSyncErrorHide()
+        // Hidden first: clearing announces the change, which has nothing left to hide then
+        syncErrorMessage = nil
+        interactor.clearSyncError()
+    }
 }
 
 private extension BackupMenuPresenter {
@@ -112,5 +153,25 @@ private extension BackupMenuPresenter {
 
     @objc func handleSyncDate() {
         reload()
+    }
+    
+    @objc func handleSyncErrorChanged() {
+        cancelPendingSyncErrorHide()
+        if let syncError = interactor.syncError {
+            syncErrorMessage = syncError.description
+            return
+        }
+        guard syncErrorMessage != nil else { return }
+        let hide = DispatchWorkItem { [weak self] in
+            guard let self, interactor.syncError == nil else { return }
+            syncErrorMessage = nil
+        }
+        pendingSyncErrorHide = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + syncErrorHideDelay, execute: hide)
+    }
+    
+    func cancelPendingSyncErrorHide() {
+        pendingSyncErrorHide?.cancel()
+        pendingSyncErrorHide = nil
     }
 }

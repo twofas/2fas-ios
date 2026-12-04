@@ -19,6 +19,8 @@
 		1406189D4218B785A52A61A6 /* LocalStorageCipherImplTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7452995D8561BF3FCE11FAB2 /* LocalStorageCipherImplTests.swift */; };
 		172C228E2FC093F84A3DDACE /* ServiceListing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C9DF6807C5F2759F2987F0 /* ServiceListing.swift */; };
 		1AB3BE2E37FF6AF1E9881D97 /* ServiceCacheEntity+SealedContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03948C2220CF4F8E6EB3343C /* ServiceCacheEntity+SealedContent.swift */; };
+		16E96B2E56F6DB9EE88A8C4A /* BackupMenuSyncErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */; platformFilter = ios; };
+		C114F250C98A420824365921 /* SyncErrorRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */; platformFilter = ios; };
 		21C52924C62A35B0F0DACE69 /* SyncStoreIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E4CF9C96E8FD0E601E3506 /* SyncStoreIntegrity.swift */; };
 		23492661A71F502265396DCB /* AuthRequestEntity+SealedContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CD160CFF78F2D1C20938BC /* AuthRequestEntity+SealedContent.swift */; };
 		2837F22596AC71F84CCF0726 /* TestabilitySmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2516B3E9C3A495C689AB44 /* TestabilitySmokeTests.swift */; platformFilter = ios; };
@@ -1277,6 +1279,7 @@
 		C2E7C3C42ADB2B9C00478D89 /* MainRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D44E69275C14790043F5D6 /* MainRepository.swift */; };
 		C2E7C3C52ADB2B9C00478D89 /* MainRepositoryImpl+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2404854276529FF0076376E /* MainRepositoryImpl+Export.swift */; };
 		C2E7C3C62ADB2B9C00478D89 /* MainRepositoryImpl+Cloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27BE51C275D80230090CA12 /* MainRepositoryImpl+Cloud.swift */; };
+		8B78B1E7D8F3F158B5AADC7B /* SyncErrorRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9630A4960679FA43DC2C133 /* SyncErrorRecorder.swift */; };
 		C2E7C3C72ADB2B9C00478D89 /* MainRepositoryImpl+Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27A1EAB2912797200702DB9 /* MainRepositoryImpl+Camera.swift */; };
 		C2E7C3C82ADB2B9C00478D89 /* MainRepositoryImpl+DeviceName.swift in Sources */ = {isa = PBXBuildFile; fileRef = C278122C27FA4B5A00F31453 /* MainRepositoryImpl+DeviceName.swift */; };
 		C2E7C3C92ADB2B9C00478D89 /* MainRepositoryImpl+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2069C8E28C2866900321E44 /* MainRepositoryImpl+Import.swift */; };
@@ -1308,6 +1311,7 @@
 		C2E7C3E72ADB2BB400478D89 /* ServiceDefinitionInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D3B0F928EE12A700D2F991 /* ServiceDefinitionInteractor.swift */; };
 		C2E7C3E82ADB2BB400478D89 /* SectionInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C279BD51286509F8000FD69D /* SectionInteractor.swift */; };
 		C2E7C3EA2ADB2BB400478D89 /* CloudBackupStateInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27BE51A275D7DDE0090CA12 /* CloudBackupStateInteractor.swift */; };
+		F99F49FDC6D2ABE697B5B464 /* SyncErrorInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D1C1C344E491E442B879E1E /* SyncErrorInteractor.swift */; };
 		C2E7C3EB2ADB2BB400478D89 /* AppInfoInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20935E529215453000F5AA7 /* AppInfoInteractor.swift */; };
 		C2E7C3EC2ADB2BB400478D89 /* TokenInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A2255B293BFE1E00B76115 /* TokenInteractor.swift */; };
 		C2E7C3ED2ADB2BB400478D89 /* WebExtensionLocalDeviceNameInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C278122A27FA49AA00F31453 /* WebExtensionLocalDeviceNameInteractor.swift */; };
@@ -1992,6 +1996,8 @@
 		5554C02C26D54458A884EE68 /* CloudKeysImportResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKeysImportResult.swift; sourceTree = "<group>"; };
 		5C201B53DF56E466612F9BA2 /* BackupAdvancedFlowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupAdvancedFlowController.swift; sourceTree = "<group>"; };
 		611EC89669C2A22EFC379597 /* BackupAdvancedPresenter+Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BackupAdvancedPresenter+Menu.swift"; sourceTree = "<group>"; };
+		EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupMenuSyncErrorTests.swift; sourceTree = "<group>"; };
+		2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncErrorRecorderTests.swift; sourceTree = "<group>"; };
 		6844BEBC3EB86C2556EDCDFB /* StorageMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageMigrationTests.swift; sourceTree = "<group>"; };
 		71EA423B095A89E04C4C07E2 /* ServiceListingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceListingTests.swift; sourceTree = "<group>"; };
 		7452995D8561BF3FCE11FAB2 /* LocalStorageCipherImplTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStorageCipherImplTests.swift; sourceTree = "<group>"; };
@@ -2561,7 +2567,9 @@
 		C27BE516275D6ACC0090CA12 /* BackupMenuModuleInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupMenuModuleInteractor.swift; sourceTree = "<group>"; };
 		C27BE518275D6E0D0090CA12 /* MainRepositoryImpl+Services.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainRepositoryImpl+Services.swift"; sourceTree = "<group>"; };
 		C27BE51A275D7DDE0090CA12 /* CloudBackupStateInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBackupStateInteractor.swift; sourceTree = "<group>"; };
+		3D1C1C344E491E442B879E1E /* SyncErrorInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncErrorInteractor.swift; sourceTree = "<group>"; };
 		C27BE51C275D80230090CA12 /* MainRepositoryImpl+Cloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainRepositoryImpl+Cloud.swift"; sourceTree = "<group>"; };
+		D9630A4960679FA43DC2C133 /* SyncErrorRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncErrorRecorder.swift; sourceTree = "<group>"; };
 		C27C03BC27F4FA980020DB5E /* BrowserExtensionMainFlowController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BrowserExtensionMainFlowController.swift; sourceTree = "<group>"; };
 		C27C03BE27F4FD6C0020DB5E /* BrowserExtensionMainModuleInteractor.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BrowserExtensionMainModuleInteractor.swift; sourceTree = "<group>"; };
 		C27C03C027F4FF010020DB5E /* BrowserExtensionMainPresenter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BrowserExtensionMainPresenter.swift; sourceTree = "<group>"; };
@@ -3636,6 +3644,7 @@
 				C2BF61132D95D5F000E308BF /* SyncMigrationInteractor.swift */,
 				C24295562E43D99100E236EA /* CompressionInteractor.swift */,
 				C27BE51A275D7DDE0090CA12 /* CloudBackupStateInteractor.swift */,
+				3D1C1C344E491E442B879E1E /* SyncErrorInteractor.swift */,
 				C240485B276549C00076376E /* ImportFromFileInteractor.swift */,
 				C278295F2AB4C546006224CC /* ImportFromFileInteractor+Parsers.swift */,
 				C2290333276BA78C0005C8F2 /* AppLockStateInteractor.swift */,
@@ -5117,6 +5126,8 @@
 				484F28C257EF1CFE7F834CC5 /* LocalStorageTestSupport.swift */,
 				D4F1C0706B64EC2AF6EBCE23 /* SystemKeychainItemStoreTests.swift */,
 				68418A0314F354CDBF3B07F6 /* MissingKeyPresenterTests.swift */,
+				EB238C1E482A773CA82CD5FB /* BackupMenuSyncErrorTests.swift */,
+				2D38600D94E41FDB370959DD /* SyncErrorRecorderTests.swift */,
 				4D2516B3E9C3A495C689AB44 /* TestabilitySmokeTests.swift */,
 				C2726DAE214D8DCD00F17977 /* RatingControllerTests.swift */,
 				C2A2CB633127AEDE7B95A64F /* NetworkRequestSignerTests.swift */,
@@ -5561,6 +5572,7 @@
 				C2D44E74275C1FF40043F5D6 /* MainRepositoryImpl+General.swift */,
 				C27BE518275D6E0D0090CA12 /* MainRepositoryImpl+Services.swift */,
 				C27BE51C275D80230090CA12 /* MainRepositoryImpl+Cloud.swift */,
+				D9630A4960679FA43DC2C133 /* SyncErrorRecorder.swift */,
 				C2404854276529FF0076376E /* MainRepositoryImpl+Export.swift */,
 				C2069C8E28C2866900321E44 /* MainRepositoryImpl+Import.swift */,
 				C2058E06277D21FB0015F17E /* MainRepositoryImpl+Storage.swift */,
@@ -8261,6 +8273,8 @@
 				73C1BF1F46162846BAA704EA /* LocalStorageTestSupport.swift in Sources */,
 				827C58C7F813186D2128B4DD /* SystemKeychainItemStoreTests.swift in Sources */,
 				1E04385B6ED7ED6117AD1DC0 /* MissingKeyPresenterTests.swift in Sources */,
+				16E96B2E56F6DB9EE88A8C4A /* BackupMenuSyncErrorTests.swift in Sources */,
+				C114F250C98A420824365921 /* SyncErrorRecorderTests.swift in Sources */,
 				2837F22596AC71F84CCF0726 /* TestabilitySmokeTests.swift in Sources */,
 				C2726DAF214D8DCD00F17977 /* RatingControllerTests.swift in Sources */,
 				C2AEDE7B95A64F4B3B840A6D /* NetworkRequestSignerTests.swift in Sources */,
@@ -8527,6 +8541,7 @@
 				C2E7C3C32ADB2B9C00478D89 /* MainRepositoryImpl+News.swift in Sources */,
 				C2E7C3BC2ADB2B9C00478D89 /* MainRepositoryImpl+Guides.swift in Sources */,
 				C2E7C3C62ADB2B9C00478D89 /* MainRepositoryImpl+Cloud.swift in Sources */,
+				8B78B1E7D8F3F158B5AADC7B /* SyncErrorRecorder.swift in Sources */,
 				C2E7C3F02ADB2BB400478D89 /* TimerInteractor.swift in Sources */,
 				C274C7742ADD3CB000B8AAC1 /* CounterState.swift in Sources */,
 				C2BF61142D95D5F900E308BF /* SyncMigrationInteractor.swift in Sources */,
@@ -8590,6 +8605,7 @@
 				C2E7C3ED2ADB2BB400478D89 /* WebExtensionLocalDeviceNameInteractor.swift in Sources */,
 				C25AD89D300A442F00D9ABFB /* DebugToolsInteractor.swift in Sources */,
 				C2E7C3EA2ADB2BB400478D89 /* CloudBackupStateInteractor.swift in Sources */,
+				F99F49FDC6D2ABE697B5B464 /* SyncErrorInteractor.swift in Sources */,
 				C2AE5F592ADC1C5B00AED670 /* PermissionsStateDataController.swift in Sources */,
 				C2E7C4072ADB2BB400478D89 /* PushNotificationInteractor.swift in Sources */,
 				C2AE5F682ADC5C8400AED670 /* ServiceMigrationController.swift in Sources */,

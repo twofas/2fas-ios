@@ -220,6 +220,31 @@ final class SyncEncryptionHandler {
         Log("SyncEncryptionHandler: the system key replaced the local stand-in", module: .cloudSync)
     }
     
+    /// The keychain is read when the app starts. The iCloud Keychain may deliver the system key later, while the
+    /// app runs: a device that has none, or only a stand-in, takes it then. Not to be called during a sync.
+    /// - Returns: Whether the system key arrived and is in use now.
+    @discardableResult
+    func adoptDeliveredSystemKey() -> Bool {
+        guard cachedSystemKey == nil || usesLocalSystemKey,
+              let savedSystemKey = keychain[data: systemKeyKey] else { return false }
+        // The salt comes with the key
+        if let savedSalt = keychain[data: saltKey] {
+            cachedSalt = savedSalt
+        }
+        let systemKey = SymmetricKey(data: savedSystemKey)
+        if usesLocalSystemKey, let localSystemKey = cachedSystemKey {
+            adoptSystemKey(systemKey, replacing: localSystemKey)
+        } else {
+            cachedSystemKey = systemKey
+            usesLocalSystemKey = false
+        }
+        // Opened again with the keys there are now
+        cachedIdentifierKey = nil
+        cachedEncryptionReference = encrypt(reference)
+        logState("the system key arrived while the app was running")
+        return true
+    }
+    
     /// - Returns: `false` when there is no stand-in, or it couldn't be put into the iCloud Keychain – it stays the
     ///   stand-in of this device then, and nothing is removed.
     @discardableResult

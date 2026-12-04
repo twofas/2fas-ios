@@ -84,6 +84,98 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(cloud.records(in: Config.vaultV3, ofType: .info).count, 1)
     }
 
+    /// Turning the backup on logs every item as created long ago. An item edited while the backup was off is
+    /// newer than its copy in the cloud all the same, and the edit must not be undone.
+    func testEditMadeWhileTheBackupWasOffSurvivesTurningItOn() {
+        let phone = makeDevice("phone")
+        let tablet = makeDevice("tablet")
+        phone.addService("AAAA", name: "Alpha")
+        phone.addService("BBBB", name: "Beta")
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        phone.syncHandler.clearCacheAndDisable()
+        phone.renameService("AAAA", to: "Renamed while off")
+        phone.turnBackupOn()
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        XCTAssertEqual(phone.name(of: "AAAA"), "Renamed while off")
+        XCTAssertEqual(tablet.name(of: "AAAA"), "Renamed while off")
+        XCTAssertEqual(phone.name(of: "BBBB"), "Beta")
+        XCTAssertEqual(services(inCloud: cloud), 2)
+    }
+
+    /// The same for a group: renamed while the backup was off, it keeps the new name
+    func testSectionRenamedWhileTheBackupWasOffSurvivesTurningItOn() {
+        let phone = makeDevice("phone")
+        let tablet = makeDevice("tablet")
+        let work = phone.createSection("Work")
+        phone.addService("AAAA", sectionID: work)
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        // A group that was changed carries the date of the change; one that never was is dated by the cloud
+        pause()
+        phone.renameSection(work, to: "Office")
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        phone.syncHandler.clearCacheAndDisable()
+        pause()
+        phone.renameSection(work, to: "Renamed while off")
+        phone.turnBackupOn()
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        XCTAssertEqual(phone.sectionTitles, ["Renamed while off"])
+        XCTAssertEqual(tablet.sectionTitles, ["Renamed while off"])
+        XCTAssertEqual(tablet.repo.section(for: "AAAA")?.title, "Renamed while off")
+    }
+
+    /// A group another device renamed later, while the backup of this one was off, is taken over
+    func testSectionRenamedLaterOnAnotherDeviceWhileTheBackupWasOffIsTakenOver() {
+        let phone = makeDevice("phone")
+        let tablet = makeDevice("tablet")
+        let work = phone.createSection("Work")
+        phone.addService("AAAA", sectionID: work)
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        // A group that was changed carries the date of the change; one that never was is dated by the cloud
+        pause()
+        phone.renameSection(work, to: "Office")
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        phone.syncHandler.clearCacheAndDisable()
+        pause()
+        phone.renameSection(work, to: "Renamed while off")
+        pause()
+        tablet.renameSection(work, to: "Renamed later on the tablet")
+        synchronizeUntilSettled([tablet], cloud: cloud)
+        phone.turnBackupOn()
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        XCTAssertEqual(phone.sectionTitles, ["Renamed later on the tablet"])
+        XCTAssertEqual(tablet.sectionTitles, ["Renamed later on the tablet"])
+    }
+
+    /// What another device changed while the backup of this one was off is newer than what this one has
+    func testEditOfAnotherDeviceMadeWhileTheBackupWasOffIsTakenOver() {
+        let phone = makeDevice("phone")
+        let tablet = makeDevice("tablet")
+        phone.addService("AAAA", name: "Alpha")
+        phone.addService("BBBB", name: "Beta")
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        phone.syncHandler.clearCacheAndDisable()
+        phone.renameService("AAAA", to: "Renamed while off")
+        tablet.renameService("AAAA", to: "Renamed later on the tablet")
+        tablet.renameService("BBBB", to: "Beta of the tablet")
+        synchronizeUntilSettled([tablet], cloud: cloud)
+        phone.turnBackupOn()
+        synchronizeUntilSettled([phone, tablet], cloud: cloud)
+
+        XCTAssertEqual(phone.name(of: "AAAA"), "Renamed later on the tablet")
+        XCTAssertEqual(phone.name(of: "BBBB"), "Beta of the tablet")
+        XCTAssertEqual(tablet.name(of: "AAAA"), "Renamed later on the tablet")
+        XCTAssertEqual(services(inCloud: cloud), 2)
+    }
+
     /// The watch: a device that only updates the services of the vault. With no vault in the cloud (erased from the phone, another
     /// account) it must not write its own data there as a new backup.
     func testWatchNeverWritesToAnEmptyCloud() {
@@ -690,6 +782,392 @@ final class SyncEngineTests: XCTestCase {
 
         XCTAssertEqual(phone.secrets, ["AAAA", "BBBB", "CCCC"])
         XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(services(inCloud: cloud), 3)
+    }
+
+    /// A backup sealed with a password, on a device where the password wasn't given at first: a service added
+    /// in the meantime is merged with the backup once the password is given
+    func testServiceAddedBeforeThePasswordWasGivenJoinsTheBackup() throws {
+        try serviceAddedBeforeThePassword(ownKeychain: false, deletedBefore: false)
+    }
+
+    func testServiceAddedBeforeThePasswordOwnKeychain() throws {
+        try serviceAddedBeforeThePassword(ownKeychain: true, deletedBefore: false)
+    }
+
+    func testServiceAddedBeforeThePasswordDeletedBefore() throws {
+        try serviceAddedBeforeThePassword(ownKeychain: false, deletedBefore: true)
+    }
+
+    private func serviceAddedBeforeThePassword(ownKeychain: Bool, deletedBefore: Bool) throws {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        phone.addService("BBBB")
+        if deletedBefore { phone.addService("CCCC") }
+        synchronizeUntilSettled([phone], cloud: cloud)
+        if deletedBefore {
+            phone.trashService("CCCC")
+            synchronizeUntilSettled([phone], cloud: cloud)
+        }
+        protectBackup(of: phone, with: "correct horse")
+
+        // Onboarding: the backup turns itself on and stops on the password, which isn't given
+        let tablet = ownKeychain ? makeDeviceWithItsOwnKeychain("tablet") : makeDevice("tablet")
+        XCTAssertEqual(synchronize(tablet), .stopped("cloud encrypted"))
+        tablet.syncHandler.clearCacheAndDisable()
+        tablet.encryptionHandler.purge()
+
+        tablet.addService("CCCC")
+
+        // The backup is turned on again and the password is given this time
+        tablet.turnBackupOn()
+        XCTAssertEqual(synchronize(tablet), .stopped("cloud encrypted"))
+        XCTAssertEqual(tablet.secrets, ["CCCC"])
+        XCTAssertTrue(tablet.encryptionHandler.recoverUserKey(
+            password: "correct horse",
+            cloudReference: tablet.infoHandler.encryptionReference
+        ))
+        tablet.turnBackupOn()
+        tablet.save()
+        XCTAssertEqual(synchronizeOnce(tablet), .finished)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(tablet.trashedSecrets, [])
+
+        synchronizeUntilSettled([tablet, phone], cloud: cloud)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(phone.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(services(inCloud: cloud), 3)
+    }
+
+    /// The same service was deleted on another device after it was added here: the deletion is the newer of
+    /// the two, and the service ends up in the trash – never gone without a trace
+    func testServiceDeletedElsewhereAfterItWasAddedHereGoesToTheTrash() throws {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        phone.addService("CCCC")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+
+        let tablet = makeDevice("tablet")
+        XCTAssertEqual(synchronize(tablet), .stopped("cloud encrypted"))
+        tablet.syncHandler.clearCacheAndDisable()
+        tablet.encryptionHandler.purge()
+        tablet.addService("CCCC")
+        tablet.save()
+
+        Thread.sleep(forTimeInterval: 1.1)
+        phone.trashService("CCCC")
+        synchronizeUntilSettled([phone], cloud: cloud)
+
+        tablet.turnBackupOn()
+        XCTAssertEqual(synchronize(tablet), .stopped("cloud encrypted"))
+        XCTAssertTrue(tablet.encryptionHandler.recoverUserKey(
+            password: "correct horse",
+            cloudReference: tablet.infoHandler.encryptionReference
+        ))
+        tablet.turnBackupOn()
+        synchronizeUntilSettled([tablet, phone], cloud: cloud)
+
+        XCTAssertEqual(tablet.secrets, ["AAAA"])
+        XCTAssertEqual(tablet.trashedSecrets, ["CCCC"])
+    }
+
+    /// The owner of the backup sets a password for it
+    private func protectBackup(of device: SyncTestDevice, with password: String) {
+        var isPending = true
+        device.reencryptionHandler.isReencryptionPending = { [encryptionHandler = device.encryptionHandler] in
+            guard isPending else { return false }
+            isPending = false
+            encryptionHandler.beginKeyChange()
+            encryptionHandler.setUserPassword(password)
+            return true
+        }
+        synchronizeUntilSettled([device], cloud: cloud)
+        XCTAssertEqual(device.encryptionHandler.encryptionType, .user)
+    }
+
+    /// The backup is started from scratch (turned on again, a key was given) while a fetch is on its way. The
+    /// fetch asked only for what is new and brings nothing, and the cache was just emptied: taken for the
+    /// whole of the vault, it would look like a clean cloud – and everything would be sent over what is there.
+    func testFetchInFlightWhenTheBackupStartsFromScratchIsNotTakenForACleanCloud() throws {
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        phone.addService("BBBB")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+        let tablet = makeDevice("tablet")
+        XCTAssertEqual(synchronize(tablet), .stopped("cloud encrypted"))
+        XCTAssertTrue(tablet.encryptionHandler.recoverUserKey(
+            password: "correct horse",
+            cloudReference: tablet.infoHandler.encryptionReference
+        ))
+        tablet.turnBackupOn()
+        synchronizeUntilSettled([tablet, phone], cloud: cloud)
+        let reference = try XCTUnwrap(tablet.infoHandler.encryptionReference)
+        tablet.addService("CCCC")
+
+        tablet.cloudKit.whileNextFetchIsInFlight = {
+            tablet.turnBackupOn()
+            tablet.syncHandler.synchronize()
+        }
+        synchronizeUntilSettled([tablet, phone], cloud: cloud)
+
+        XCTAssertEqual(tablet.encryptionHandler.encryptionType, .user)
+        XCTAssertEqual(tablet.infoHandler.encryptionReference, reference)
+        XCTAssertEqual(cloud.records(in: Config.vaultV3, ofType: .info).count, 1)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(phone.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(services(inCloud: cloud), 3)
+    }
+
+    // MARK: - The app on top of the engine
+
+    /// Runs the main queue until `condition` holds
+    private func waitUntil(_ what: String, timeout: TimeInterval = 20, _ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+        XCTAssertTrue(condition(), "Timed out waiting for: \(what)")
+    }
+
+    /// The whole way the app goes, with the real `CloudHandler` and `SyncMigrationHandler`: the backup turns
+    /// itself on after the onboarding and stops on the password, which isn't given. A service is added, the
+    /// backup is turned on again and the password is given: the service joins what the backup has.
+    /// - Returns: The app of the device that joined.
+    private func joinProtectedBackupThroughTheApp(
+        _ tablet: SyncTestDevice,
+        checkingStateWhileSyncing: Bool = false
+    ) -> SyncTestApp {
+        devices.append(tablet)
+        let app = SyncTestApp(device: tablet)
+
+        app.cloudHandler.enable()
+        waitUntil("the password is asked for") { app.passwordAsked == 1 }
+        // A screen starts watching the state of the backup
+        let checks = app.availability.checks
+        app.cloudHandler.checkState()
+        waitUntil("the check of iCloud ended") { app.availability.checks > checks }
+        // What the backup stopped on isn't replaced with "turned off"
+        XCTAssertEqual(app.cloudHandler.currentState, .disabledNotAvailable(reason: .cloudEncryptedUser))
+
+        tablet.addService("CCCC")
+        tablet.save()
+
+        app.cloudHandler.enable()
+        waitUntil("the password is asked for again") { app.passwordAsked == 2 }
+        XCTAssertEqual(tablet.secrets, ["CCCC"])
+        app.migration.setMissingUserPassword("correct horse")
+        if checkingStateWhileSyncing {
+            waitUntil("the sync started") { app.cloudHandler.currentState == .enabled(sync: .syncing) }
+            // A screen starts watching the state of the backup
+            app.cloudHandler.checkState()
+        }
+        waitUntil("the backup is on") {
+            app.cloudHandler.currentState == .enabled(sync: .synced) && ConstStorage.cloudEnabled
+        }
+        return app
+    }
+
+    func testServiceAddedBeforeThePasswordWasGivenSurvivesThroughTheApp() throws {
+        let wasEnabled = ConstStorage.cloudEnabled
+        defer { ConstStorage.cloudEnabled = wasEnabled }
+        ConstStorage.cloudEnabled = false
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        phone.addService("BBBB")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+
+        let tablet = SyncTestDevice(name: "tablet", cloud: cloud, keychainService: keychainService)
+        _ = joinProtectedBackupThroughTheApp(tablet)
+
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(tablet.trashedSecrets, [])
+        XCTAssertEqual(services(inCloud: cloud), 3)
+        XCTAssertEqual(synchronize(phone), .finished)
+        XCTAssertEqual(phone.secrets, ["AAAA", "BBBB", "CCCC"])
+    }
+
+    /// A device that has no keys at all (no iCloud Keychain) is given a wrong password: the password is asked
+    /// for again – it isn't the keys that are reported as missing. The right one still opens the backup.
+    func testWrongPasswordOnADeviceWithoutKeysAsksForThePasswordAgain() throws {
+        let wasEnabled = ConstStorage.cloudEnabled
+        defer { ConstStorage.cloudEnabled = wasEnabled }
+        ConstStorage.cloudEnabled = false
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+
+        let tablet = makeDeviceWithItsOwnKeychain("tablet")
+        let app = SyncTestApp(device: tablet)
+        app.cloudHandler.enable()
+        waitUntil("the password is asked for") { app.passwordAsked == 1 }
+
+        app.migration.setMissingUserPassword("a wrong password")
+        waitUntil("the password is asked for again") { app.passwordAsked == 2 }
+        XCTAssertEqual(app.cloudHandler.currentState, .disabledNotAvailable(reason: .cloudEncryptedUser))
+        XCTAssertEqual(tablet.secrets, [])
+
+        app.migration.setMissingUserPassword("correct horse")
+        waitUntil("the backup is on") {
+            app.cloudHandler.currentState == .enabled(sync: .synced) && ConstStorage.cloudEnabled
+        }
+        XCTAssertEqual(tablet.secrets, ["AAAA"])
+        XCTAssertEqual(services(inCloud: cloud), 1)
+    }
+
+    /// iCloud is checked (a screen starts watching the state) while the sync that the password started is
+    /// still in progress – the backup isn't saved as turned on yet. It still ends up turned on, not only
+    /// shown as working.
+    func testCheckOfICloudDuringTheSyncStartedWithThePasswordLeavesTheBackupOn() throws {
+        let wasEnabled = ConstStorage.cloudEnabled
+        defer { ConstStorage.cloudEnabled = wasEnabled }
+        ConstStorage.cloudEnabled = false
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+
+        let tablet = SyncTestDevice(name: "tablet", cloud: cloud, keychainService: keychainService)
+        let app = joinProtectedBackupThroughTheApp(tablet, checkingStateWhileSyncing: true)
+
+        XCTAssertTrue(ConstStorage.cloudEnabled)
+        XCTAssertFalse(app.states.contains(.disabledAvailable) && app.states.last == .disabledAvailable)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "CCCC"])
+    }
+
+    /// What the user or a screen may do while the sync started with the password is still going on, at every
+    /// point of that sync where something else can get in: nothing of the device or of the backup is lost,
+    /// and the backup stays sealed with the password
+    func testNothingIsLostWhateverHappensDuringTheSyncStartedWithThePassword() throws {
+        let wasEnabled = ConstStorage.cloudEnabled
+        defer { ConstStorage.cloudEnabled = wasEnabled }
+        for point in SyncPoint.allCases {
+            for interference in Interference.allCases {
+                ConstStorage.cloudEnabled = false
+                cloud = FakeCloud()
+                keychainService = "SyncEngineTests.\(UUID().uuidString)"
+                try joinProtectedBackup(interfering: interference, at: point)
+            }
+        }
+    }
+
+    private enum SyncPoint: String, CaseIterable {
+        case firstFetchInFlight, beforeTheChangesAreSent, secondFetchInFlight
+    }
+
+    private enum Interference: String, CaseIterable {
+        /// A screen starts watching the state of the backup
+        case stateChecked
+        /// … and the user turns the backup on
+        case stateCheckedAndBackupTurnedOn
+        case backupTurnedOffAndOn
+    }
+
+    private func joinProtectedBackup(interfering interference: Interference, at point: SyncPoint) throws {
+        let name = "\(point.rawValue)/\(interference.rawValue)"
+        let phone = makeDevice("phone")
+        phone.addService("AAAA")
+        phone.addService("BBBB")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+        let reference = try XCTUnwrap(phone.infoHandler.encryptionReference)
+
+        let tablet = SyncTestDevice(name: "tablet", cloud: cloud, keychainService: keychainService)
+        devices.append(tablet)
+        let app = SyncTestApp(device: tablet)
+        app.cloudHandler.enable()
+        waitUntil("\(name): the password is asked for") { app.passwordAsked == 1 }
+        tablet.addService("CCCC")
+        tablet.save()
+        app.cloudHandler.enable()
+        waitUntil("\(name): the password is asked for again") { app.passwordAsked == 2 }
+
+        var interfered = false
+        let interfere = {
+            interfered = true
+            switch interference {
+            case .stateChecked:
+                app.cloudHandler.checkState()
+            case .stateCheckedAndBackupTurnedOn:
+                app.cloudHandler.checkState()
+                // After the check ended
+                DispatchQueue.main.async { DispatchQueue.main.async { app.cloudHandler.enable() } }
+            case .backupTurnedOffAndOn:
+                app.cloudHandler.disable()
+                DispatchQueue.main.async { app.cloudHandler.enable() }
+            }
+        }
+        switch point {
+        case .firstFetchInFlight:
+            tablet.cloudKit.whileNextFetchIsInFlight = interfere
+        case .beforeTheChangesAreSent:
+            tablet.cloudKit.beforeNextModification = interfere
+        case .secondFetchInFlight:
+            tablet.cloudKit.beforeNextModification = { tablet.cloudKit.whileNextFetchIsInFlight = interfere }
+        }
+        var passwordsGiven = 0
+        // The password is given every time it's asked for – turning the backup off drops its key
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline {
+            if app.passwordAsked > 1 + passwordsGiven {
+                passwordsGiven += 1
+                app.migration.setMissingUserPassword("correct horse")
+            }
+            if interfered, app.cloudHandler.currentState == .enabled(sync: .synced), ConstStorage.cloudEnabled {
+                break
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+
+        XCTAssertTrue(interfered, name)
+        XCTAssertEqual(app.cloudHandler.currentState, .enabled(sync: .synced), name)
+        XCTAssertTrue(ConstStorage.cloudEnabled, name)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"], name)
+        XCTAssertEqual(tablet.trashedSecrets, [], name)
+        XCTAssertEqual(tablet.encryptionHandler.encryptionType, .user, name)
+        XCTAssertEqual(synchronize(phone), .finished, name)
+        XCTAssertEqual(phone.secrets, ["AAAA", "BBBB", "CCCC"], name)
+        XCTAssertEqual(phone.infoHandler.encryptionReference, reference, name)
+        XCTAssertEqual(cloud.records(in: Config.vaultV3, ofType: .info).count, 1, name)
+        XCTAssertEqual(services(inCloud: cloud), 3, name)
+    }
+
+    /// The backup of the released app – in the vault before the current one, sealed with a password – is
+    /// migrated by a device that has a service of its own
+    func testServiceAddedBeforeThePasswordWasGivenSurvivesTheMigrationOfTheVault() throws {
+        let wasEnabled = ConstStorage.cloudEnabled
+        let wasInProgress = ConstStorage.vaultMigrationInProgress
+        let wasRetirementPending = ConstStorage.oldVaultsRetirementPending
+        defer {
+            ConstStorage.cloudEnabled = wasEnabled
+            ConstStorage.vaultMigrationInProgress = wasInProgress
+            ConstStorage.oldVaultsRetirementPending = wasRetirementPending
+        }
+        ConstStorage.cloudEnabled = false
+        ConstStorage.vaultMigrationInProgress = false
+        let phone = SyncTestDevice(
+            name: "phone",
+            cloud: cloud,
+            keychainService: keychainService,
+            staysInVault: Config.vaultV2
+        )
+        devices.append(phone)
+        phone.turnBackupOn()
+        phone.addService("AAAA")
+        phone.addService("BBBB")
+        synchronizeUntilSettled([phone], cloud: cloud)
+        protectBackup(of: phone, with: "correct horse")
+
+        ConstStorage.cloudMigratedToV4 = false
+        let tablet = SyncTestDevice(name: "tablet", cloud: cloud, keychainService: keychainService, vaults: [.v3])
+        _ = joinProtectedBackupThroughTheApp(tablet)
+
+        XCTAssertEqual(tablet.zoneManager.currentZoneID.zoneName, Config.vaultV3)
+        XCTAssertEqual(tablet.secrets, ["AAAA", "BBBB", "CCCC"])
+        XCTAssertEqual(tablet.trashedSecrets, [])
         XCTAssertEqual(services(inCloud: cloud), 3)
     }
 

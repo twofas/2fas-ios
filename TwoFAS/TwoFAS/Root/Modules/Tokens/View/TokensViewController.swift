@@ -150,8 +150,10 @@ final class TokensViewController: UIViewController {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         // The search bar's presentation moves the safe area in one step; animating the layout keeps
-        // views pinned to it (the floating header) moving with the bar.
-        if isSearchTransitioning {
+        // views pinned to it (the floating header) moving with the bar. Only while the header is shown:
+        // with the list at its top the forced layout ends the dismissal under a collapsed title and the
+        // large title then comes back in a single jump.
+        if isSearchTransitioning && !floatingHeader.isHidden {
             UIView.animate(withDuration: Self.searchTransitioningLayoutAnimationDuration) {
                 self.view.layoutIfNeeded()
             }

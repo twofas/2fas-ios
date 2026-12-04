@@ -210,11 +210,29 @@ final class FakeCloudKit: CloudKitSyncing {
     /// How many times this device asked the cloud for changes
     private(set) var fetches = 0
 
+    /// Called once, when the next fetch of this device is on its way – what happens on the device between
+    /// asking the cloud and getting the answer
+    var whileNextFetchIsInFlight: Callback?
+    /// Goes up when the operation in flight is called off (`clear()`) – its answer never arrives then
+    private var generation = 0
+    private var tokensResetWhileDelivering = false
+
+    /// As `CloudKit` does it: the fetch asks for the changes after the token the device had when it started,
+    /// whatever happens to the tokens meanwhile, and the token it brings is saved once its answer was handled –
+    /// unless the tokens were reset while it was.
     func cloudSync() {
         fetches += 1
+        let from = token
+        let started = generation
         DispatchQueue.main.async { [self] in
-            let fetched = cloud.changes(in: zoneManager.currentZoneID.zoneName, after: token)
-            token = cloud.sequence
+            if let inFlight = whileNextFetchIsInFlight {
+                whileNextFetchIsInFlight = nil
+                inFlight()
+            }
+            guard started == generation else { return }
+            let fetched = cloud.changes(in: zoneManager.currentZoneID.zoneName, after: from)
+            let fetchedUpTo = cloud.sequence
+            tokensResetWhileDelivering = false
             for name in fetched.deleted.map(\.name) {
                 knownVersions[CKRecord.ID(recordName: name, zoneID: zoneManager.currentZoneID)] = nil
             }
@@ -229,6 +247,9 @@ final class FakeCloudKit: CloudKitSyncing {
                 updatedEntries?(fetched.changed.map { $0.record.copy() as! CKRecord })
             }
             fetchFinishedSuccessfuly?()
+            if !tokensResetWhileDelivering {
+                token = fetchedUpTo
+            }
         }
     }
 
@@ -272,18 +293,45 @@ final class FakeCloudKit: CloudKitSyncing {
         }
     }
 
-    func clear() {}
+    func clear() {
+        generation += 1
+    }
 
     func resetTokens() {
         token = 0
         knownVersions = [:]
+        tokensResetWhileDelivering = true
     }
 }
 
 final class FixedProbe: CloudProbing {
-    func checkForVaults(completion: @escaping (Result<[VaultVersion], Error>) -> Void) {
-        completion(.success([.v4]))
+    private let vaults: [VaultVersion]
+
+    init(vaults: [VaultVersion] = [.v4]) {
+        self.vaults = vaults
     }
+
+    func checkForVaults(completion: @escaping (Result<[VaultVersion], Error>) -> Void) {
+        completion(.success(vaults))
+    }
+}
+
+/// The app from before the current vault: it knows one vault and stays in it
+final class NoMigration: MigrationHandling {
+    var clearCloudState: Callback?
+    var setFirstStart: Callback?
+    var isMigratingToV3: Callback?
+    var finishedMigratingToV3: Callback?
+    var isVaultKnown: (() -> Bool)?
+    var migrationAbandoned: ((Bool) -> Void)?
+    let isMigrating = false
+    let isMigratingInV1Zone = false
+
+    @MainActor
+    func checkIfMigrationNeeded() async -> Bool { true }
+    func migrateIfNeeded() -> Bool { false }
+    func restartAfterVaultWasRetired() {}
+    func accountChanged() {}
 }
 
 // MARK: - A device
@@ -305,6 +353,9 @@ final class SyncTestDevice {
     let encryptionHandler: SyncEncryptionHandler
     let reencryptionHandler: ReencryptionHandler
     let zoneManager = ZoneManager()
+    let infoHandler: InfoHandler
+    let mergeHandler: MergeHandler
+    let migrationHandler: MigrationHandling
 
     private let directory: URL
     private let defaultsName: String
@@ -316,7 +367,16 @@ final class SyncTestDevice {
 
     var repo: StorageRepository { storage.storageRepository }
 
-    init(name: String, cloud: FakeCloud, keychainService: String) {
+    /// - Parameter vaults: What the device finds in the cloud when it checks which vault has the data.
+    /// - Parameter staysInVault: A device that runs the app from before the current vault: it syncs with this
+    ///   vault and never migrates.
+    init(
+        name: String,
+        cloud: FakeCloud,
+        keychainService: String,
+        vaults: [VaultVersion] = [.v4],
+        staysInVault: String? = nil
+    ) {
         self.name = name
         directory = makeTemporaryDirectory()
         defaultsName = "SyncTestDevice.\(UUID().uuidString)"
@@ -330,7 +390,7 @@ final class SyncTestDevice {
             logError: nil
         )
         syncStack = SyncInstance.makeCoreDataStack(cipher: cipher, storeDirectory: directory)
-        zoneManager.setCurrentZoneID(Config.vaultV3)
+        zoneManager.setCurrentZoneID(staysInVault ?? Config.vaultV3)
         cloudKit = FakeCloudKit(cloud: cloud, zoneManager: zoneManager)
         encryptionHandler = SyncEncryptionHandler(
             reference: Data("reference".utf8),
@@ -391,6 +451,12 @@ final class SyncTestDevice {
             syncEncryptionHandler: encryptionHandler,
             infoHandler: infoHandler
         )
+        let migrationHandler: MigrationHandling = staysInVault == nil
+            ? MigrationHandler(zoneManager: zoneManager, cloudProbe: FixedProbe(vaults: vaults))
+            : NoMigration()
+        self.infoHandler = infoHandler
+        self.mergeHandler = mergeHandler
+        self.migrationHandler = migrationHandler
         let stack = syncStack
         let fakeCloudKit = cloudKit
         let localReset = SyncLocalReset(
@@ -408,7 +474,7 @@ final class SyncTestDevice {
             cloudKit: cloudKit,
             modificationQueue: modificationQueue,
             mergeHandler: mergeHandler,
-            migrationHandler: MigrationHandler(zoneManager: zoneManager, cloudProbe: FixedProbe()),
+            migrationHandler: migrationHandler,
             requirementCheck: requirementCheck,
             reencryptionHandler: reencryptionHandler,
             localReset: localReset,
@@ -615,6 +681,14 @@ final class SyncTestDevice {
         return sectionID
     }
 
+    func renameSection(_ sectionID: SectionID, to title: String) {
+        guard let section = storage.section.listAll().first(where: { $0.sectionID == sectionID }) else {
+            return XCTFail("\(self.name): no section \(sectionID)")
+        }
+        storage.category.rename(section, with: title)
+        log.logSectionModified(with: sectionID.uuidString)
+    }
+
     func deleteSection(_ sectionID: SectionID) {
         guard let section = storage.section.listAll().first(where: { $0.sectionID == sectionID }) else {
             return XCTFail("\(self.name): no section \(sectionID)")
@@ -635,6 +709,78 @@ final class SyncTestDevice {
 
     func name(of secret: String) -> String? {
         repo.findService(for: secret)?.name
+    }
+}
+
+// MARK: - The app on top of the engine
+
+/// iCloud as the app asks about it: every check ends with `status`, on the main queue, as the real one does
+final class FakeCloudAvailability: CloudAvailabilityChecking {
+    var availabilityCheckResult: ((CloudAvailabilityStatus) -> Void)?
+    var status: CloudAvailabilityStatus = .available
+    /// How many checks ended
+    private(set) var checks = 0
+
+    func checkAvailability() {
+        let status = status
+        DispatchQueue.main.async { [weak self] in
+            self?.availabilityCheckResult?(status)
+            self?.checks += 1
+        }
+    }
+
+    func clear() {}
+}
+
+/// A device with what the app puts on top of its engine: the real `CloudHandler` (the state of the backup,
+/// turning it on and off) and the real `SyncMigrationHandler` (passwords and keys), wired as `SyncInstance` does
+final class SyncTestApp {
+    let device: SyncTestDevice
+    let availability = FakeCloudAvailability()
+    let cloudHandler: CloudHandler
+    let migration: SyncMigrationHandler
+    private(set) var states: [CloudCurrentState] = []
+    private(set) var passwordAsked = 0
+
+    init(device: SyncTestDevice) {
+        self.device = device
+        cloudHandler = CloudHandler(
+            cloudAvailability: availability,
+            syncHandler: device.syncHandler,
+            itemHandler: device.itemHandler,
+            cloudKit: device.cloudKit,
+            mergeHandler: device.mergeHandler,
+            migrationHandler: device.migrationHandler,
+            requirementCheckHandler: device.requirementCheck,
+            zoneManager: device.zoneManager,
+            infoHandler: device.infoHandler
+        )
+        migration = SyncMigrationHandler(
+            migrationHandler: device.migrationHandler,
+            reencryptionHandler: device.reencryptionHandler,
+            syncEncryptionHandler: device.encryptionHandler
+        )
+        let cloudHandler = cloudHandler
+        let migration = migration
+        let syncHandler = device.syncHandler
+        let encryptionHandler = device.encryptionHandler
+        cloudHandler.registerForStateChange({ [weak self] state in
+            self?.states.append(state)
+            migration.cloudStateChange(state)
+        }, with: "syncMigrationHandler")
+        migration.synchronize = { syncHandler.synchronize() }
+        migration.restart = {
+            syncHandler.firstStart()
+            if !syncHandler.synchronize() {
+                cloudHandler.syncCouldNotStart()
+            }
+        }
+        migration.enable = { cloudHandler.enable() }
+        migration.showiCloudIsEncryptedByUser = { [weak self] in self?.passwordAsked += 1 }
+        cloudHandler.purgeUserEncryptionKey = { encryptionHandler.purge() }
+        migration.cloudEncryptionReference = { [weak infoHandler = device.infoHandler] in
+            infoHandler?.encryptionReference
+        }
     }
 }
 

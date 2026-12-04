@@ -382,6 +382,8 @@ internal enum T {
     internal static let cloudErrorMissingSystemKeyContent = T.tr("Localizable", "backup__cloud_error_missing_system_key_content", fallback: "Cannot decrypt the iCloud Backup because no System Key was found. Make sure iCloud Keychain sync is enabled and working correctly. If you have a copy of the System Key that was used to create the Backup, you can import it manually in the Advanced section. You can also delete the Backup and start over.")
     /// Can't sync with Cloud backup because it was migrated to a newer version of the app. Update the app to continue using Cloud backup.
     internal static let cloudErrorNewVersionContent = T.tr("Localizable", "backup__cloud_error_new_version_content", fallback: "Can't sync with Cloud backup because it was migrated to a newer version of the app. Update the app to continue using Cloud backup.")
+    /// Resolve
+    internal static let cloudErrorResolveAction = T.tr("Localizable", "backup__cloud_error_resolve_action", fallback: "Resolve")
     /// Cloud backup error
     internal static let cloudErrorTitle = T.tr("Localizable", "backup__cloud_error_title", fallback: "Cloud backup error")
     /// Switch to System Key
@@ -482,6 +484,8 @@ internal enum T {
     internal static let icloudProblem = T.tr("Localizable", "backup__icloud_problem", fallback: "There's a problem with iCloud. Check system settings")
     /// iCloud Sync
     internal static let icloudSync = T.tr("Localizable", "backup__icloud_sync", fallback: "iCloud Sync")
+    /// iCloud Sync Status
+    internal static let icloudSyncStatus = T.tr("Localizable", "backup__icloud_sync_status", fallback: "iCloud Sync Status")
     /// Import
     internal static let `import` = T.tr("Localizable", "backup__import", fallback: "Import")
     /// Import backup file
@@ -648,8 +652,8 @@ internal enum T {
     internal static let sectionDescription = T.tr("Localizable", "backup__section_description", fallback: "RECOMMENDED: iCloud Sync keeps your Tokens secure in Apple iCloud in case of loss or damage to your device. Keep it turned on.")
     /// RECOMMENDED: Google Drive Sync keeps your Tokens secure in Google Drive in case of loss or damage to your device. Keep it turned on.
     internal static let sectionDescriptionGoogle = T.tr("Localizable", "backup__section_description_google", fallback: "RECOMMENDED: Google Drive Sync keeps your Tokens secure in Google Drive in case of loss or damage to your device. Keep it turned on.")
-    /// NOTE: iCloud Sync stores encryption keys in iCloud Keychain. If iCloud Keychain is disabled, please export your keys manually from the Manage Backup section. Without doing so, restoring your data or syncing to other devices will not be possible.
-    internal static let sectionNote = T.tr("Localizable", "backup__section_note", fallback: "NOTE: iCloud Sync stores encryption keys in iCloud Keychain. If iCloud Keychain is disabled, please export your keys manually from the Manage Backup section. Without doing so, restoring your data or syncing to other devices will not be possible.")
+    /// NOTE: iCloud Sync stores encryption keys in iCloud Keychain. If iCloud Keychain is disabled, please export your keys manually from the Advanced section. Without doing so, restoring your data or syncing to other devices will not be possible.
+    internal static let sectionNote = T.tr("Localizable", "backup__section_note", fallback: "NOTE: iCloud Sync stores encryption keys in iCloud Keychain. If iCloud Keychain is disabled, please export your keys manually from the Advanced section. Without doing so, restoring your data or syncing to other devices will not be possible.")
     /// %d Services imported.
     internal static func servicesImportedCount(_ p1: Int) -> String {
       return T.tr("Localizable", "backup__services_imported_count", p1, fallback: "%d Services imported.")

@@ -164,6 +164,10 @@ public final class InteractorFactory {
         )
     }
     
+    public func syncErrorInteractor() -> SyncErrorInteracting {
+        SyncErrorInteractor(mainRepository: MainRepositoryImpl.shared)
+    }
+    
     public func exportToFileInteractor() -> ExportToFileInteracting {
         ExportToFileInteractor(mainRepository: MainRepositoryImpl.shared)
     }

@@ -121,7 +121,7 @@ extension MergeHandler {
                             tally.count("Creation: Item already in place and identical to the one in the cloud")
                             return
                         }
-                        if dateOffsetet(for: newLogEntry) > cloudEntry.comparisionDate {
+                        if localDate(for: newLogEntry, of: currentEntry) > cloudEntry.comparisionDate {
                             tally.count("Creation: New entry newer than the cloud one")
                             var list = listToSend[type] ?? []
                             if type.isDeletion {
@@ -271,6 +271,20 @@ extension MergeHandler {
     
     private func dateOffsetet(for logEntity: LogEntity) -> Date {
         logEntity.date.addingTimeInterval(TimeInterval(timeOffset))
+    }
+
+    /// The first import logs every item as created long ago, in the order of the list. A service or a group
+    /// edited while the backup was off is still as new as its own date says.
+    private func localDate(for logEntity: LogEntity, of entry: CommonDataIndex) -> Date {
+        let logged = dateOffsetet(for: logEntity)
+        switch entry.type {
+        case .service1, .service2, .service3, .service4, .section, .section2:
+            // The date of the change, from the clock of the device that made it – as the one of the copy in the
+            // cloud. A group that was never changed is dated by the cloud, which saved it before any change here.
+            return max(logged, entry.comparisionDate)
+        case .info, .deletedService, .deletedSection:
+            return logged
+        }
     }
 }
 

@@ -251,6 +251,18 @@ public enum SyncInstance {
     public static var usesLocalSystemKey: Bool {
         syncEncryptionHandler.usesLocalSystemKey
     }
+    
+    /// Takes the system key the iCloud Keychain delivered since the app started – when this device has none of
+    /// its own, and no sync is in progress
+    public static func adoptDeliveredSystemKey() {
+        guard !cloudHandler.isSyncing else { return }
+        syncEncryptionHandler.adoptDeliveredSystemKey()
+    }
+    
+    /// This device has the system key the other devices of the user have too – not only a stand-in of its own
+    public static var hasSharedSystemKey: Bool {
+        syncEncryptionHandler.hasSystemEncryptionElements && !syncEncryptionHandler.usesLocalSystemKey
+    }
 
     @discardableResult
     public static func promoteLocalSystemKey() -> Bool {

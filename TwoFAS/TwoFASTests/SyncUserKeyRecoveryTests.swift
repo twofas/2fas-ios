@@ -95,6 +95,29 @@ final class SyncUserKeyRecoveryTests: XCTestCase {
         XCTAssertTrue(device.verifyUserPassword("correct horse"))
     }
 
+    /// The iCloud Keychain delivers the system key while the app is running: the device takes it without being
+    /// started again, and opens what the other device sealed
+    func testSystemKeyDeliveredWhileTheAppRunsIsTakenOver() throws {
+        let name = "SyncUserKeyRecoveryTests.\(UUID().uuidString)"
+        let waiting = makeDevice(named: name)
+        XCTAssertFalse(waiting.hasSystemEncryptionElements)
+        XCTAssertFalse(waiting.adoptDeliveredSystemKey(), "Nothing was delivered yet")
+
+        // Another device of the account – the same keychain – creates the keys
+        let other = makeDevice(named: name)
+        guard case .success = other.create(), other.hasSystemEncryptionElements else {
+            throw XCTSkip("The keychain isn't available in this run")
+        }
+        let sealed = try XCTUnwrap(other.encryptionReference)
+        XCTAssertFalse(waiting.hasSystemEncryptionElements, "The keychain is read only when asked")
+
+        XCTAssertTrue(waiting.adoptDeliveredSystemKey())
+        XCTAssertTrue(waiting.hasSystemEncryptionElements)
+        XCTAssertFalse(waiting.usesLocalSystemKey)
+        XCTAssertEqual(waiting.decrypt(sealed), reference)
+        XCTAssertFalse(waiting.adoptDeliveredSystemKey(), "The key is here already")
+    }
+
     func testWrongPasswordChangesNothing() throws {
         let cloud = try makeProtectedCloud(password: "correct horse")
         let device = makeDevice()

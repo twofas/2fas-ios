@@ -48,6 +48,10 @@ protocol BackupMenuModuleInteracting: AnyObject {
 
     var openBackupExportOnAppear: Bool { get }
     func setOpenBackupExportOnAppear(_ value: Bool)
+    
+    /// The error that ended the backup, kept until the next sync starts or the user dismisses it
+    var syncError: CloudState.NotAvailableReason? { get }
+    func clearSyncError()
 }
 
 final class BackupMenuModuleInteractor {
@@ -55,23 +59,34 @@ final class BackupMenuModuleInteractor {
     private let cloudBackup: CloudBackupStateInteracting
     private let mdmInteractor: MDMInteracting
     private let appStateInteractor: AppStateInteracting
+    private let syncErrorInteractor: SyncErrorInteracting
 
     init(
         serviceListingInteractor: ServiceListingInteracting,
         cloudBackup: CloudBackupStateInteracting,
         mdmInteractor: MDMInteracting,
-        appStateInteractor: AppStateInteracting
+        appStateInteractor: AppStateInteracting,
+        syncErrorInteractor: SyncErrorInteracting
     ) {
         self.serviceListingInteractor = serviceListingInteractor
         self.cloudBackup = cloudBackup
         self.mdmInteractor = mdmInteractor
         self.appStateInteractor = appStateInteractor
+        self.syncErrorInteractor = syncErrorInteractor
     }
 }
 
 extension BackupMenuModuleInteractor: BackupMenuModuleInteracting {
     var isBackupAllowed: Bool {
         !mdmInteractor.isBackupBlocked
+    }
+    
+    var syncError: CloudState.NotAvailableReason? {
+        syncErrorInteractor.syncError
+    }
+    
+    func clearSyncError() {
+        syncErrorInteractor.clearSyncError()
     }
     
     func erase(completion: @escaping ResultCallback) {

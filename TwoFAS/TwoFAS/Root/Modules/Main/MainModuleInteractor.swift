@@ -38,6 +38,9 @@ protocol MainModuleInteracting: AnyObject {
     func switchCloudEncryptionToSystemKey()
     /// Reports the encryption problem the backup is stopped with now (if any) again
     func reportCurrentSyncProblem()
+    func reportCurrentSyncStop()
+    /// - Returns: Whether the backup, stopped on a missing system key that is here now, was turned on again.
+    func resumeBackupIfSystemKeyReturned() -> Bool
     /// The backup is stopped now on something only the user can do something about (a password, a key, …)
     var isBackupStopped: Bool { get }
     func enableBackup()
@@ -200,6 +203,14 @@ extension MainModuleInteractor: MainModuleInteracting {
 
     func reportCurrentSyncProblem() {
         syncMigrationInteractor.reportCurrentSyncProblem()
+    }
+
+    func reportCurrentSyncStop() {
+        syncMigrationInteractor.reportCurrentSyncStop()
+    }
+    
+    func resumeBackupIfSystemKeyReturned() -> Bool {
+        syncMigrationInteractor.resumeBackupIfSystemKeyReturned()
     }
     
     var isBackupStopped: Bool {

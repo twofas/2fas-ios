@@ -47,6 +47,10 @@ public protocol SyncMigrationInteracting: AnyObject {
     func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
     /// Reports the problem the sync is stopped with now (if any) again – for a screen that appears after it happened
     func reportCurrentSyncProblem()
+    /// Asks again for what the backup is stopped on now, when that is a password, a key of another kind or a
+    /// newer version – for a screen that wasn't there when the sync stopped
+    func reportCurrentSyncStop()
+    func resumeBackupIfSystemKeyReturned() -> Bool
     
     /// The key of the password is derived off the main thread; `completion` is called on the main thread
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void)
@@ -171,6 +175,39 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
         guard case .disabledNotAvailable(.encryptionError(let encryptionError)) = mainRepository.cloudCurrentState
         else { return }
         report(encryptionError)
+    }
+    
+    func reportCurrentSyncStop() {
+        guard case .disabledNotAvailable(let reason) = mainRepository.cloudCurrentState else { return }
+        switch reason {
+        case .cloudEncryptedUser: showiCloudIsEncryptedByUser?()
+        case .cloudEncryptedSystem: showiCloudIsEncryptedBySystem?()
+        case .newerVersion: showNeverVersionOfiCloud?()
+        case .overQuota, .disabledByUser, .useriCloudProblem, .error, .other, .incorrectService, .encryptionError:
+            break
+        }
+    }
+    
+    func resumeBackupIfSystemKeyReturned() -> Bool {
+        guard mainRepository.cloudSyncError == .encryptionError(encryptionError: .missingSystemKey) else {
+            return false
+        }
+        // Right after the start of the app it isn't known yet whether iCloud is available – the backup is
+        // turned on once it is. A backup that works, or is stopped on something else now, is left as it is.
+        switch mainRepository.cloudCurrentState {
+        case .disabledAvailable, .unknown, .disabledNotAvailable(.encryptionError(.missingSystemKey)): break
+        case .enabled, .disabledNotAvailable: return false
+        }
+        // The keychain is read when the app starts – the key may have been delivered since
+        mainRepository.cloudAdoptDeliveredSystemKey()
+        guard mainRepository.cloudHasSharedSystemKey else { return false }
+        Log(
+            "SyncMigrationInteractor: the backup stopped on a missing system key, which is here now – turning "
+            + "the backup on again",
+            module: .interactor
+        )
+        mainRepository.enableCloudBackup()
+        return true
     }
     
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void) {

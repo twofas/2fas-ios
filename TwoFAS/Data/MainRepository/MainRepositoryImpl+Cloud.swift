@@ -48,7 +48,14 @@ extension MainRepositoryImpl {
         cloudHandler.unregisterForStateChange(id: id)
     }
     
+    var cloudSyncError: CloudState.NotAvailableReason? { syncErrorRecorder.current }
+    
+    func clearCloudSyncError() {
+        syncErrorRecorder.dismiss()
+    }
+    
     func enableCloudBackup() {
+        syncErrorRecorder.backupTurnOnRequested()
         cloudHandler.enable()
     }
     
@@ -231,6 +238,14 @@ extension MainRepositoryImpl {
 
     var cloudUsesLocalSystemKey: Bool {
         SyncInstance.usesLocalSystemKey
+    }
+    
+    var cloudHasSharedSystemKey: Bool {
+        SyncInstance.hasSharedSystemKey
+    }
+    
+    func cloudAdoptDeliveredSystemKey() {
+        SyncInstance.adoptDeliveredSystemKey()
     }
 
     func cloudPromoteLocalSystemKey() -> Bool {

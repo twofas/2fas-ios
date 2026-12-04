@@ -56,6 +56,7 @@ final class MainRepositoryImpl: MainRepository {
     let initialPermissionStateDataController = PermissionsStateDataController()
     let mdmRepository: MDMRepository = MDMRepositoryImpl()
     let syncMigration: SyncMigrationHandling
+    let syncErrorRecorder: SyncErrorRecorder
     let watchPairing: WatchPairHandling
     
     let serviceNameTranslation: String
@@ -197,7 +198,10 @@ final class MainRepositoryImpl: MainRepository {
         self.sectionHandler = storage.section
         self.cloudHandler = cloudHandler
         self.extensionsStorage = protectionModule.extensionsStorage
-        self.userDefaultsRepository = UserDefaultsRepositoryImpl()
+        let userDefaultsRepository = UserDefaultsRepositoryImpl()
+        self.userDefaultsRepository = userDefaultsRepository
+        let syncErrorRecorder = SyncErrorRecorder(storage: userDefaultsRepository)
+        self.syncErrorRecorder = syncErrorRecorder
         self.logDataChange = logDataChange
         self.serviceNameTranslation = serviceNameTranslation
         self.syncMigration = syncMigration
@@ -208,6 +212,12 @@ final class MainRepositoryImpl: MainRepository {
         hasIncorrectCode = false
         security.interactor = AppLockStateInteractor(mainRepository: self)
         MainRepositoryImpl._shared = self
+        
+        // From the start of the app, whatever is on the screen: an error that ends the backup is kept for later
+        cloudHandler.registerForStateChange(
+            { syncErrorRecorder.stateChanged($0.toCloudState) },
+            with: "SyncErrorRecorder"
+        )
         
         timeVerificationController.offsetUpdated = { [weak self] in
             self?.timerHandler.setOffset(offset: $0)

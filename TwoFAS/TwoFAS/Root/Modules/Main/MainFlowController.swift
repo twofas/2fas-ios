@@ -253,26 +253,38 @@ extension MainFlowController: MainFlowControlling {
 
     @discardableResult
     func toCantCreateEncryptionElements() -> Bool {
-        let alertController = SyncAlerts.cantCreateEncryptionElements()
-        guard viewController.presentedViewController == nil else { return false }
-        
-        viewController.present(alertController, animated: true, completion: nil)
-        return true
+        presentInPlaceOfMigrationScreen { [weak self] in
+            self?.viewController.present(SyncAlerts.cantCreateEncryptionElements(), animated: true, completion: nil)
+        }
     }
 
     @discardableResult
     func toUnreadableRecords() -> Bool {
-        let alertController = SyncAlerts.unreadableRecords()
-        guard viewController.presentedViewController == nil else { return false }
-        
-        viewController.present(alertController, animated: true, completion: nil)
-        return true
+        presentInPlaceOfMigrationScreen { [weak self] in
+            self?.viewController.present(SyncAlerts.unreadableRecords(), animated: true, completion: nil)
+        }
     }
 
     @discardableResult
     func toMissingKey(_ error: CloudState.NotAvailableReason.EncryptionError) -> Bool {
+        presentInPlaceOfMigrationScreen { [weak self] in
+            guard let self else { return }
+            MissingKeyFlowController.present(on: viewController, parent: self, kind: .encryptionError(error))
+        }
+    }
+
+    /// The sync stopped on a problem with the keys, which has a screen of its own. The screen of the migration
+    /// would wait for a result that never comes – it makes room for the one that says what to do.
+    /// - Returns: `false` when something else is presented – nothing can be shown now.
+    private func presentInPlaceOfMigrationScreen(_ present: @escaping () -> Void) -> Bool {
+        if let migrationScreen = migrationToNewestVersionScreen,
+           _viewController.presentedViewController === migrationScreen {
+            syncMigrationHandler = nil
+            _viewController.dismiss(animated: true, completion: present)
+            return true
+        }
         guard viewController.presentedViewController == nil else { return false }
-        MissingKeyFlowController.present(on: viewController, parent: self, kind: .encryptionError(error))
+        present()
         return true
     }
 

@@ -32,7 +32,14 @@ enum CloudAvailabilityStatus {
     case error(NSError)
 }
 
-final class CloudAvailability {
+/// Says whether iCloud can be used with the account of this device
+protocol CloudAvailabilityChecking: AnyObject {
+    var availabilityCheckResult: ((CloudAvailabilityStatus) -> Void)? { get set }
+    func checkAvailability()
+    func clear()
+}
+
+final class CloudAvailability: CloudAvailabilityChecking {
     private let container: CKContainer
     
     typealias AvailabilityCheckResult = (CloudAvailabilityStatus) -> Void

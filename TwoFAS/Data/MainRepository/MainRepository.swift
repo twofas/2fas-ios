@@ -150,6 +150,9 @@ protocol MainRepository: AnyObject {
     var isCloudBackupSyncing: Bool { get }
     var successSyncDate: Date? { get }
     var cloudCurrentState: CloudState { get }
+    /// The error that ended the backup, kept until the next sync starts or the user dismisses it
+    var cloudSyncError: CloudState.NotAvailableReason? { get }
+    func clearCloudSyncError()
     func registerForCloudStateChanges(_ listener: @escaping CloudStateListener, id: CloudStateListenerID)
     func unregisterForCloudStageChanges(with id: CloudStateListenerID)
     func enableCloudBackup()
@@ -195,6 +198,8 @@ protocol MainRepository: AnyObject {
     func cloudDebugDisableAndForgetAll()
     func cloudCreateEncryptionElements()
     var cloudUsesLocalSystemKey: Bool { get }
+    var cloudHasSharedSystemKey: Bool { get }
+    func cloudAdoptDeliveredSystemKey()
     func cloudPromoteLocalSystemKey() -> Bool
 
     // MARK: - Import

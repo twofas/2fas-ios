@@ -72,7 +72,8 @@ extension BackupAdvancedModuleInteractor: BackupAdvancedModuleInteracting {
 
         let fileManager = FileManager.default
         let tempDirectory = fileManager.temporaryDirectory
-        let filename = "\(filenameKeys)\(Date.timeIntervalSinceReferenceDate)"
+        // The file is JSON. Whole seconds: a fraction would read as the extension of the file.
+        let filename = "\(filenameKeys)\(Int(Date().timeIntervalSince1970)).json"
         let fileURL = URL(fileURLWithPath: tempDirectory.appendingPathComponent(filename).path())
 
         do {

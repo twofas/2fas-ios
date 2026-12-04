@@ -244,6 +244,18 @@ extension SyncMigrationHandler: SyncMigrationHandling {
                 finish()
                 return
             }
+            guard syncEncryptionHandler.hasSystemEncryptionElements else {
+                // Without a salt and a system key of its own this device has nothing else to derive the key
+                // with: the password is wrong. No key is set – a user's key without the rest would be reported
+                // as missing keys. The sync stops on the password again, and it's asked for once more.
+                Log(
+                    "SyncMigrationHandler: setMissingUserPassword – the password doesn't open the cloud and "
+                    + "this device has no keys of its own, asking again",
+                    module: .cloudSync
+                )
+                finish()
+                return
+            }
             // The sync decides: with a wrong password it stops on the same reason again
             Log(
                 "SyncMigrationHandler: setMissingUserPassword – the password doesn't open the reference this "

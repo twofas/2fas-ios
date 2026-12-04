@@ -24,11 +24,14 @@ import Sync
 public enum ExchangeDataFormat {
     case twoFAS(ExchangeData)
     case twoFASV34(ExchangeData2)
+    case twoFASV5(ExchangeData5)
 }
 
 public enum ExchangeDataServices {
     case twoFAS([ExchangeData.Service])
     case twoFASV34([ExchangeData2.Service])
+    /// Schema 5 keeps the groups next to the services, also when the file is encrypted
+    case twoFASV5(ExchangeData5.Tree)
 }
 
 extension ExchangeDataFormat {
@@ -38,6 +41,8 @@ extension ExchangeDataFormat {
             return exchangeData.schemaVersion
         case .twoFASV34(let exchangeData):
             return exchangeData.schemaVersion
+        case .twoFASV5(let exchangeData):
+            return exchangeData.metadata.schemaVersion
         }
     }
     
@@ -47,15 +52,8 @@ extension ExchangeDataFormat {
             return exchangeData.servicesEncrypted != nil && exchangeData.reference != nil
         case .twoFASV34(let exchangeData):
             return exchangeData.servicesEncrypted != nil && exchangeData.reference != nil
-        }
-    }
-    
-    var kdf: ExchangeKDFParameters? {
-        switch self {
-        case .twoFAS:
-            return nil
-        case .twoFASV34(let exchangeData):
-            return exchangeData.kdf
+        case .twoFASV5(let exchangeData):
+            return exchangeData.isEncrypted
         }
     }
     
@@ -65,6 +63,8 @@ extension ExchangeDataFormat {
             return exchangeData.reference
         case .twoFASV34(let exchangeData):
             return exchangeData.reference
+        case .twoFASV5:
+            return nil
         }
     }
     
@@ -74,6 +74,8 @@ extension ExchangeDataFormat {
             return exchangeData.servicesEncrypted
         case .twoFASV34(let exchangeData):
             return exchangeData.servicesEncrypted
+        case .twoFASV5:
+            return nil
         }
     }
     
@@ -83,6 +85,8 @@ extension ExchangeDataFormat {
             return .twoFAS(exchangeData.services)
         case .twoFASV34(let exchangeData2):
             return .twoFASV34(exchangeData2.services)
+        case .twoFASV5(let exchangeData):
+            return .twoFASV5(exchangeData.data ?? .init(services: [], groups: [], deleted: nil))
         }
     }
     
@@ -98,11 +102,33 @@ extension ExchangeDataFormat {
                 return nil
             }
             return .twoFASV34(services)
+        case .twoFASV5:
+            guard let tree = try? jsonDecoder.decode(ExchangeData5.Tree.self, from: data) else {
+                return nil
+            }
+            return .twoFASV5(tree)
         }
     }
     
-    func parseGroups() -> [CommonSectionData] {
+    /// - Parameter services: The content of the file, decrypted if it was encrypted
+    func parseGroups(for services: ExchangeDataServices) -> [CommonSectionData] {
+        if case .twoFASV5(let tree) = services {
+            var used = Set<String>()
+            return tree.groups.compactMap { item in
+                guard let id = UUID(uuidString: item.id), used.insert(id.uuidString).inserted else { return nil }
+                let date = item.updatedAt.map { Date(exchangeTimestamp: $0) }
+                return .init(
+                    name: item.name,
+                    sectionID: id.uuidString,
+                    creationDate: date ?? Date(),
+                    modificationDate: date,
+                    isCollapsed: !item.isExpanded
+                )
+            }
+        }
         switch self {
+        case .twoFASV5:
+            return []
         case .twoFAS(let exchangeData):
             return exchangeData.groups?
                 .compactMap({ item in

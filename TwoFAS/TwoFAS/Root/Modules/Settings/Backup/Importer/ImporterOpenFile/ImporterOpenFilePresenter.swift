@@ -214,8 +214,9 @@ private extension ImporterOpenFilePresenter {
     }
     
     func twoFASSummary(for data: ExchangeDataFormat) {
-        let sections = interactor.parseSectionsTwoFAS(data)
-        let services = interactor.parseTwoFASServices(with: data.services, sections: sections)
+        let content = data.services
+        let sections = interactor.parseSectionsTwoFAS(data, services: content)
+        let services = interactor.parseTwoFASServices(with: content, sections: sections)
         let countNew = interactor.countNewServices(services)
         if countNew > 0 {
             flowController.toPreimportSummary(

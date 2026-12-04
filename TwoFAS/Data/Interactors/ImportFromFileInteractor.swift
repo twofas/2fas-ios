@@ -81,7 +81,7 @@ public protocol ImportFromFileInteracting: AnyObject {
         password: String,
         completion: @escaping (ImportFromFileTwoFASDecrypt) -> Void
     )
-    func parseSectionsTwoFAS(_ data: ExchangeDataFormat) -> [CommonSectionData]
+    func parseSectionsTwoFAS(_ data: ExchangeDataFormat, services: ExchangeDataServices) -> [CommonSectionData]
     func parseTwoFASServices(with services: ExchangeDataServices, sections: [CommonSectionData]) -> [ServiceData]
     //
     func countNewServices(_ services: [ServiceData]) -> Int
@@ -130,13 +130,14 @@ extension ImportFromFileInteractor: ImportFromFileInteracting {
     
     func parseContent(_ data: Data) -> ImportFromFileParsing? {
         Log("ImportFromFileInteractor - parseContent", module: .interactor)
-        do {
-            let services = try jsonDecoder.decode(ExchangeData2.self, from: data)
-            if services.schemaVersion >= ExchangeConsts.schemaVersionV3 {
-                return .twoFAS(.twoFASV34(services))
-            }
-        } catch {
-            print("Errro: \(error.localizedDescription)")
+        // Schema 5 keeps the version in `metadata`, the older ones at the top level
+        if let file = try? jsonDecoder.decode(ExchangeData5.self, from: data) {
+            return .twoFAS(.twoFASV5(file))
+        }
+
+        if let services = try? jsonDecoder.decode(ExchangeData2.self, from: data),
+           services.schemaVersion >= ExchangeConsts.schemaVersionV3 {
+            return .twoFAS(.twoFASV34(services))
         }
         
         if let services = try? jsonDecoder.decode(ExchangeData.self, from: data) {

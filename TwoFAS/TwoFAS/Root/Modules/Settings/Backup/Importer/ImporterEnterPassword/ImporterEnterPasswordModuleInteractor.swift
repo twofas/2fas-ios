@@ -54,7 +54,7 @@ extension ImporterEnterPasswordModuleInteractor: ImporterEnterPasswordModuleInte
         sections: [CommonSectionData],
         services: [ServiceData]
     ) {
-        let sections = importInteractor.parseSectionsTwoFAS(data)
+        let sections = importInteractor.parseSectionsTwoFAS(data, services: decryptedServices)
         let services = importInteractor.parseTwoFASServices(with: decryptedServices, sections: sections)
         let countNew = importInteractor.countNewServices(services)
         return (countNew: countNew, countTotal: services.count, sections: sections, services: services)

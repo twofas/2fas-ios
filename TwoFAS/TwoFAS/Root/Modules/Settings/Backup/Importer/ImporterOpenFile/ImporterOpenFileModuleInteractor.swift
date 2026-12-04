@@ -32,7 +32,7 @@ protocol ImporterOpenFileModuleInteracting: AnyObject {
     func parseContent(_ data: Data) -> ImportFromFileParsing?
     //
     func checkTwoFAS(_ data: ExchangeDataFormat) -> ImportFromFileTwoFASCheck
-    func parseSectionsTwoFAS(_ data: ExchangeDataFormat) -> [CommonSectionData]
+    func parseSectionsTwoFAS(_ data: ExchangeDataFormat, services: ExchangeDataServices) -> [CommonSectionData]
     func parseTwoFASServices(with services: ExchangeDataServices, sections: [CommonSectionData]) -> [ServiceData]
     //
     func countNewServices(_ services: [ServiceData]) -> Int
@@ -89,8 +89,8 @@ extension ImporterOpenFileModuleInteractor: ImporterOpenFileModuleInteracting {
         importInteractor.checkTwoFAS(data)
     }
     
-    func parseSectionsTwoFAS(_ data: ExchangeDataFormat) -> [CommonSectionData] {
-        importInteractor.parseSectionsTwoFAS(data)
+    func parseSectionsTwoFAS(_ data: ExchangeDataFormat, services: ExchangeDataServices) -> [CommonSectionData] {
+        importInteractor.parseSectionsTwoFAS(data, services: services)
     }
     
     func parseTwoFASServices(with services: ExchangeDataServices, sections: [CommonSectionData]) -> [ServiceData] {

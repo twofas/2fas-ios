@@ -54,33 +54,29 @@ extension ImportFromFileInteractor {
     }
     
     private func decryptTwoFASSync(_ data: ExchangeDataFormat, password: String) -> ImportFromFileTwoFASDecrypt {
+        if case .twoFASV5(let file) = data {
+            switch ExchangeFileV5.decrypt(file, password: password) {
+            case .success(let tree):
+                Log("ImportFromFileInteractor - decryptTwoFAS - success", module: .interactor)
+                return .success(.twoFASV5(tree))
+            case .wrongPassword:
+                Log("ImportFromFileInteractor - decryptTwoFAS - wrongPassword", module: .interactor)
+                return .wrongPassword
+            case .cantReadFile:
+                Log("ImportFromFileInteractor - decryptTwoFAS - cantReadFile", module: .interactor)
+                return .cantReadFile
+            }
+        }
         let decryption = ExchangeFileEncryption()
         guard let reference = data.reference, let servicesEncrypted = data.servicesEncrypted else {
             Log("ImportFromFileInteractor - decryptTwoFAS - cantReadFile", module: .interactor)
             return .cantReadFile
         }
-        let decryptedData: Data?
-        if let kdf = data.kdf {
-            guard kdf.isSupported else {
-                Log("ImportFromFileInteractor - decryptTwoFAS - unsupported kdf", module: .interactor)
-                return .cantReadFile
-            }
-            decryptedData = decryption.decrypt(
-                encodedData: servicesEncrypted,
-                encodedReference: reference
-            ) { salt in
-                ExchangeFileKeyDerivation.deriveKey(for: password, parameters: kdf, salt: salt)
-            }
-        } else if data.schemaVersion <= ExchangeConsts.schemaVersionV4 {
-            decryptedData = decryption.decrypt(
-                password: password,
-                encodedData: servicesEncrypted,
-                encodedReference: reference
-            )
-        } else {
-            Log("ImportFromFileInteractor - decryptTwoFAS - missing kdf", module: .interactor)
-            return .cantReadFile
-        }
+        let decryptedData = decryption.decrypt(
+            password: password,
+            encodedData: servicesEncrypted,
+            encodedReference: reference
+        )
         guard let decyptedData = decryptedData else {
             Log("ImportFromFileInteractor - decryptTwoFAS - wrongPassword", module: .interactor)
             return .wrongPassword
@@ -93,8 +89,8 @@ extension ImportFromFileInteractor {
         return .success(result)
     }
     
-    func parseSectionsTwoFAS(_ data: ExchangeDataFormat) -> [CommonSectionData] {
-        data.parseGroups()
+    func parseSectionsTwoFAS(_ data: ExchangeDataFormat, services: ExchangeDataServices) -> [CommonSectionData] {
+        data.parseGroups(for: services)
     }
     
     func parseTwoFASServices(with services: ExchangeDataServices, sections: [CommonSectionData]) -> [ServiceData] {
@@ -103,6 +99,8 @@ extension ImportFromFileInteractor {
             return parseTwoFASServicesV12(with: servicesList, sections: sections)
         case .twoFASV34(let servicesList):
             return parseTwoFASServicesV34(with: servicesList, sections: sections)
+        case .twoFASV5(let tree):
+            return parseTwoFASServicesV34(with: tree.services.map(\.legacy), sections: sections)
         }
     }
     
@@ -191,7 +189,7 @@ extension ImportFromFileInteractor {
         with services: [ExchangeData2.Service],
         sections: [CommonSectionData]
     ) -> [ServiceData] {
-        Log("Parsing 2FAS Backup File V3/V4", module: .interactor)
+        Log("Parsing 2FAS Backup File V3/V4/V5", module: .interactor)
         let date = Date()
         return services
             .sorted { $0.order.position < $1.order.position }
@@ -199,6 +197,10 @@ extension ImportFromFileInteractor {
                 let modificationDate: Date = {
                     guard let updatedAt = item.updatedAt else { return date }
                     return Date(timeIntervalSince1970: TimeInterval(Double(updatedAt) / 1000.0))
+                }()
+                let creationDate: Date = {
+                    guard let createdAt = item.createdAt else { return modificationDate }
+                    return Date(timeIntervalSince1970: TimeInterval(Double(createdAt) / 1000.0))
                 }()
                 let itemServiceTypeID: ServiceTypeID? = {
                     if let id = item.serviceTypeID {
@@ -257,7 +259,7 @@ extension ImportFromFileInteractor {
                     additionalInfo: item.otp.account?.sanitizeInfo(),
                     rawIssuer: item.otp.issuer,
                     modifiedAt: modificationDate,
-                    createdAt: modificationDate,
+                    createdAt: creationDate,
                     tokenPeriod: period,
                     tokenLength: digits,
                     badgeColor: badgeColor,

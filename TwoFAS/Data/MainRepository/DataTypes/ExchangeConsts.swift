@@ -22,7 +22,6 @@ import Foundation
 enum ExchangeConsts {
     static let schemaVersionV3: Int = 3
     static let schemaVersionV4: Int = 4
-    static let schemaVersionV5: Int = 5
     static let schemaVersion: Int = 5
     static let fileNameStart = "Backup_"
     static let fileNameEnd = ".2fas"

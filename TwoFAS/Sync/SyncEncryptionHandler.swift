@@ -994,3 +994,48 @@ public enum ExchangeFileKeyDerivation {
         return nil
     }
 }
+
+/// Encryption of the 2FAS file, schema version 5: AES-256-GCM over the whole data tree, bound to the schema version
+public enum ExchangeFileV5Cipher {
+    public static let nonceLength = 12
+    public static let tagLength = 16
+
+    public static func associatedData(schemaVersion: Int) -> Data {
+        Data("2fas.exchange.v\(schemaVersion)".utf8)
+    }
+
+    public static func randomBytes(count: Int) -> Data {
+        var generator = SystemRandomNumberGenerator()
+        return Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+    }
+
+    /// - Returns: ciphertext followed by the tag
+    public static func seal(_ plaintext: Data, key: SymmetricKey, nonce: Data, schemaVersion: Int) -> Data? {
+        guard nonce.count == nonceLength, let nonce = try? AES.GCM.Nonce(data: nonce) else { return nil }
+        do {
+            let box = try AES.GCM.seal(
+                plaintext,
+                using: key,
+                nonce: nonce,
+                authenticating: associatedData(schemaVersion: schemaVersion)
+            )
+            return box.ciphertext + box.tag
+        } catch {
+            Log("ExchangeFileV5Cipher: Can't encrypt, error: \(error)", module: .protection, severity: .error)
+            return nil
+        }
+    }
+
+    /// - Returns: `nil` when the key is wrong or the data was changed
+    public static func open(_ sealed: Data, key: SymmetricKey, nonce: Data, schemaVersion: Int) -> Data? {
+        guard nonce.count == nonceLength, sealed.count >= tagLength,
+              let nonce = try? AES.GCM.Nonce(data: nonce),
+              let box = try? AES.GCM.SealedBox(
+                nonce: nonce,
+                ciphertext: sealed.dropLast(tagLength),
+                tag: sealed.suffix(tagLength)
+              )
+        else { return nil }
+        return try? AES.GCM.open(box, using: key, authenticating: associatedData(schemaVersion: schemaVersion))
+    }
+}

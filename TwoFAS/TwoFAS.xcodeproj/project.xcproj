@@ -5993,6 +5993,6 @@
     "VALIDATE_PRODUCT[config=Release]": "YES",
     "WATCHOS_DEPLOYMENT_TARGET": "26.2",
   },
-  "last-upgrade": "27.0",
+  "last-upgrade": "27.3",
   "last-swift-update": "26.3",
 }

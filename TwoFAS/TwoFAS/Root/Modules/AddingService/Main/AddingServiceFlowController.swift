@@ -108,8 +108,7 @@ final class AddingServiceFlowController: FlowController {
         // Prevents UIKit from snapshotting the full focus environment on present(),
         // which blocks the main thread for several seconds on large token lists.
         hosting.restoresFocusAfterTransition = false
-        // The keyboard joins the card's safe area only for the card's own prompts.
-        hosting.safeAreaRegions = .container
+        hosting.safeAreaRegions = []
 
         let legacySourceProvider: (() -> UIView?)?
         let setSublayerTransformDisabled: (Bool) -> Void
@@ -290,7 +289,7 @@ extension AddingServiceFlowController: AddingServiceFlowControlling {
     }
     
     func setCardAvoidsKeyboard(_ avoids: Bool) {
-        (_viewController as? UIHostingController<AddServiceHostingView>)?.safeAreaRegions = avoids ? .all : .container
+        (_viewController as? UIHostingController<AddServiceHostingView>)?.safeAreaRegions = avoids ? .keyboard : []
     }
     
     func toAddManually() {

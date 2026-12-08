@@ -142,6 +142,12 @@ struct IntroductionView: View {
         }
         .frame(maxHeight: .infinity)
         .clipped()
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { _ in
+            guard let id = position.viewID as? Int else { return }
+            position.scrollTo(id: id)
+        }
         .onAppear {
             position.scrollTo(id: 0)
         }

@@ -66,9 +66,25 @@ struct IntroductionView: View {
                     }
                 }
                 if showSkipButton {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(T.Commons.skip) {
-                            presenter.close()
+                    if #available(iOS 27.1, *) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                presenter.close()
+                            } label: {
+                                ViewThatFits(in: .horizontal) {
+                                    Text(T.Commons.skip)
+                                    Image(systemName: "chevron.forward.2")
+                                }
+                                .frame(maxWidth: 36)
+                            }
+                            .accessibilityLabel(T.Commons.skip)
+                        }
+                        .axisBehavior(.verticalPreferred)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(T.Commons.skip) {
+                                presenter.close()
+                            }
                         }
                     }
                 }
@@ -125,6 +141,7 @@ struct IntroductionView: View {
             }
         }
         .frame(maxHeight: .infinity)
+        .clipped()
         .onAppear {
             position.scrollTo(id: 0)
         }

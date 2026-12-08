@@ -141,6 +141,7 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         width: NSLayoutConstraint,
         height: NSLayoutConstraint
     )?
+    private var addServiceSlotFollowUp = 0
     private var shouldFocusSearchOnActivation = true
 
     private static let transparentPixelImage: UIImage = {
@@ -204,6 +205,7 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         super.viewDidLayoutSubviews()
         guard #available(iOS 26.0, *) else { return }
         updateAddServiceSlot()
+        followAddServiceSlotUntilSettled()
     }
 
     /// Branded tab bar appearance for iOS 18. On iOS 26 the Liquid Glass tab bar
@@ -272,6 +274,17 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         NSLayoutConstraint.activate([constraints.x, constraints.y, constraints.width, constraints.height])
     }
 
+    private func followAddServiceSlotUntilSettled() {
+        addServiceSlotFollowUp += 1
+        let followUp = addServiceSlotFollowUp
+        for step in 1...10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * Double(step)) { [weak self] in
+                guard let self, self.addServiceSlotFollowUp == followUp else { return }
+                self.updateAddServiceSlot()
+            }
+        }
+    }
+
     private func ensureAddServiceSlotResolved(attempt: Int) {
         if updateAddServiceSlot() || attempt >= 20 { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -290,10 +303,12 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
               let auxiliary = findSubview(in: tabBar, classNameContains: "AuxiliaryView") else {
             return false
         }
-        let slot = auxiliary.convert(auxiliary.bounds, to: view)
+        let slotView = findStandaloneItemPlatter(in: view) ?? auxiliary
+        let slot = slotView.convert(slotView.bounds, to: view)
         guard slot.width > 0, slot.height > 0 else { return false }
 
         auxiliary.alpha = 0
+        slotView.alpha = 0
 
         addServiceSlotConstraints?.x.constant = slot.minX
         addServiceSlotConstraints?.y.constant = slot.minY
@@ -303,6 +318,20 @@ final class MainTabSidebarViewController: UITabBarController, MainNavigating {
         onAddServiceSlotResolved?()
         onAddServiceSlotResolved = nil
         return true
+    }
+
+    private func findStandaloneItemPlatter(in root: UIView) -> UIView? {
+        for sub in root.subviews where sub !== tabBar && !sub.isHidden {
+            let name = String(describing: type(of: sub))
+            if name.contains("ExpansionPlatterContainer") { continue }
+            if name.contains("TabBarItemPlatterView") {
+                return sub
+            }
+            if let match = findStandaloneItemPlatter(in: sub) {
+                return match
+            }
+        }
+        return nil
     }
 
     private func findSubview(in root: UIView, classNameContains needle: String) -> UIView? {

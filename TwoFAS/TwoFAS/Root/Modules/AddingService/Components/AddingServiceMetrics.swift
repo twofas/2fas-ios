@@ -23,5 +23,8 @@ enum AddingServiceMetrics {
     static func cameraActiveAreaHeight(for horizontalSizeClass: UserInterfaceSizeClass?) -> CGFloat {
         horizontalSizeClass == .regular ? 320 : 220
     }
+    /// The camera area shrinks down to this height when the card doesn't fit the screen
+    /// (e.g. iPhone Duo opened in landscape: regular width, but a phone-sized height).
+    static let cameraActiveAreaMinHeight: CGFloat = 220
     static let largeSpacing: CGFloat = 15
 }

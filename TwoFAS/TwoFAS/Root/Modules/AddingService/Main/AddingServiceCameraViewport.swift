@@ -144,7 +144,7 @@ struct AddingServiceCameraViewport: UIViewRepresentable {
     
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: CameraScanningView, context: Context) -> CGSize? {
         guard let width = proposal.width else { return nil }
-        return CGSize(width: width, height: height)
+        return CGSize(width: width, height: proposal.height ?? height)
     }
     
     func makeCoordinator() -> Coordinator {

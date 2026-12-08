@@ -74,7 +74,11 @@ struct AddingServiceView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: AddingServiceMetrics.cameraActiveAreaHeight(for: horizontalSizeClass))
+            .frame(
+                minHeight: AddingServiceMetrics.cameraActiveAreaMinHeight,
+                idealHeight: AddingServiceMetrics.cameraActiveAreaHeight(for: horizontalSizeClass),
+                maxHeight: AddingServiceMetrics.cameraActiveAreaHeight(for: horizontalSizeClass)
+            )
             .clipShape(RoundedRectangle(.badge))
             .overlay {
                 RoundedRectangle(.badge)

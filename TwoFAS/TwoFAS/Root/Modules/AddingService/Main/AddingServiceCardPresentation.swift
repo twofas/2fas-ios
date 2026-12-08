@@ -68,7 +68,13 @@ final class AddServiceCardPresentationController: UIPresentationController {
     override var frameOfPresentedViewInContainerView: CGRect {
         guard let containerView else { return .zero }
         let bounds = containerView.bounds
-        let available = bounds.insetBy(dx: Constants.margin, dy: Constants.margin)
+        let safeArea = containerView.safeAreaInsets
+        let available = bounds.inset(by: UIEdgeInsets(
+            top: Constants.margin,
+            left: max(Constants.margin, safeArea.left),
+            bottom: max(Constants.margin, safeArea.bottom),
+            right: max(Constants.margin, safeArea.right)
+        ))
         let fitting: CGSize
         if let cached = cachedCardSize, cached.available == available.size {
             fitting = cached.fitting
@@ -82,9 +88,11 @@ final class AddServiceCardPresentationController: UIPresentationController {
             width: min(max(fitting.width, 0), available.width),
             height: min(max(fitting.height, 0), available.height)
         )
+        let centeredX = bounds.midX - size.width / 2
+        let centeredY = bounds.midY - size.height / 2
         return CGRect(
-            x: (bounds.midX - size.width / 2).rounded(),
-            y: (bounds.midY - size.height / 2).rounded(),
+            x: min(max(centeredX, available.minX), available.maxX - size.width).rounded(),
+            y: min(max(centeredY, available.minY), available.maxY - size.height).rounded(),
             width: size.width,
             height: size.height
         )

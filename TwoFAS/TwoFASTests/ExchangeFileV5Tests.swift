@@ -29,57 +29,46 @@ final class ExchangeFileV5Tests: XCTestCase {
 
     // MARK: - Writing
 
-    func testPlainFileHasEveryFieldAndNullsForMissingValues() throws {
-        let json = try jsonObject(try XCTUnwrap(encode(tree(), password: nil)))
+    func testPlainFileLeavesOutFieldsWithoutValue() throws {
+        let encoded = try XCTUnwrap(encode(tree(), password: nil))
+        let json = try jsonObject(encoded)
 
-        XCTAssertEqual(Set(json.keys), ["metadata", "data", "encryptedData"])
-        XCTAssertTrue(json["encryptedData"] is NSNull)
+        XCTAssertFalse(try XCTUnwrap(String(data: encoded, encoding: .utf8)).contains("null"))
+        XCTAssertEqual(Set(json.keys), ["metadata", "data"])
 
         let metadata = try XCTUnwrap(json["metadata"] as? [String: Any])
         XCTAssertEqual(
             Set(metadata.keys),
-            [
-                "schemaVersion", "appOrigin", "appVersionCode", "appVersionName", "updatedAt", "deviceId",
-                "deviceName", "encryption"
-            ]
+            ["schemaVersion", "appOrigin", "appVersionCode", "appVersionName", "updatedAt"]
         )
         XCTAssertEqual(metadata["schemaVersion"] as? Int, 5)
         XCTAssertEqual(metadata["appOrigin"] as? String, "ios")
         XCTAssertEqual(metadata["appVersionCode"] as? Int, 60006)
         XCTAssertEqual(metadata["appVersionName"] as? String, "6.0.6")
         XCTAssertEqual(metadata["updatedAt"] as? Int64, 1_796_256_000_123)
-        XCTAssertTrue(metadata["deviceId"] is NSNull)
-        XCTAssertTrue(metadata["deviceName"] is NSNull)
-        XCTAssertTrue(metadata["encryption"] is NSNull)
 
         let data = try XCTUnwrap(json["data"] as? [String: Any])
-        XCTAssertEqual(Set(data.keys), ["services", "groups", "deleted"])
-        XCTAssertTrue(data["deleted"] is NSNull)
+        XCTAssertEqual(Set(data.keys), ["services", "groups"])
 
-        let service = try XCTUnwrap((data["services"] as? [[String: Any]])?.last)
+        let services = try XCTUnwrap(data["services"] as? [[String: Any]])
+        let full = try XCTUnwrap(services.first)
         XCTAssertEqual(
-            Set(service.keys),
-            [
-                "name", "secret", "serviceTypeID", "order", "otp", "createdAt", "updatedAt", "badge", "icon",
-                "groupId"
-            ]
+            Set(full.keys),
+            ["name", "secret", "serviceTypeID", "order", "otp", "updatedAt", "badge", "icon", "groupId"]
         )
-        XCTAssertTrue(service["serviceTypeID"] is NSNull)
-        XCTAssertTrue(service["badge"] is NSNull)
-        XCTAssertTrue(service["groupId"] is NSNull)
-        XCTAssertTrue(service["createdAt"] is NSNull)
-
-        let otp = try XCTUnwrap(service["otp"] as? [String: Any])
+        let fullOtp = try XCTUnwrap(full["otp"] as? [String: Any])
         XCTAssertEqual(
-            Set(otp.keys),
-            ["account", "issuer", "digits", "period", "algorithm", "counter", "tokenType", "source", "link"]
+            Set(fullOtp.keys),
+            ["account", "issuer", "digits", "period", "algorithm", "tokenType", "source", "link"]
         )
-        XCTAssertTrue(otp["counter"] is NSNull)
-        XCTAssertTrue(otp["link"] is NSNull)
+        XCTAssertEqual(fullOtp["source"] as? String, "Link")
+        XCTAssertEqual(Set(try XCTUnwrap(full["icon"] as? [String: Any]).keys), ["selected", "label", "iconCollection"])
 
-        let icon = try XCTUnwrap(service["icon"] as? [String: Any])
-        XCTAssertEqual(Set(icon.keys), ["selected", "label", "iconCollection"])
-        XCTAssertTrue(icon["label"] is NSNull)
+        let bare = try XCTUnwrap(services.last)
+        XCTAssertEqual(Set(bare.keys), ["name", "secret", "order", "otp", "updatedAt", "icon"])
+        XCTAssertEqual(Set(try XCTUnwrap(bare["otp"] as? [String: Any]).keys), ["source"])
+        XCTAssertEqual((bare["otp"] as? [String: Any])?["source"] as? String, "Manual")
+        XCTAssertEqual(Set(try XCTUnwrap(bare["icon"] as? [String: Any]).keys), ["selected", "iconCollection"])
 
         let group = try XCTUnwrap((data["groups"] as? [[String: Any]])?.first)
         XCTAssertEqual(Set(group.keys), ["id", "name", "isExpanded", "updatedAt"])
@@ -95,7 +84,7 @@ final class ExchangeFileV5Tests: XCTestCase {
         let encoded = try XCTUnwrap(encode(tree(), password: "correct horse"))
         let json = try jsonObject(encoded)
 
-        XCTAssertTrue(json["data"] is NSNull)
+        XCTAssertEqual(Set(json.keys), ["metadata", "encryptedData"])
         let text = try XCTUnwrap(String(data: encoded, encoding: .utf8))
         XCTAssertFalse(text.contains("JBSWY3DPEHPK3PXP"))
         XCTAssertFalse(text.contains("Work"))
@@ -135,7 +124,6 @@ final class ExchangeFileV5Tests: XCTestCase {
         }
         XCTAssertEqual(opened.services.map(\.secret), ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ"])
         XCTAssertEqual(opened.services.first?.groupId, groupID)
-        XCTAssertEqual(opened.services.first?.createdAt, 1_790_000_000_000)
         XCTAssertEqual(opened.services.first?.updatedAt, 1_796_250_000_000)
         XCTAssertEqual(opened.groups.map(\.name), ["Work"])
         XCTAssertNil(opened.deleted)
@@ -225,20 +213,23 @@ final class ExchangeFileV5Tests: XCTestCase {
         XCTAssertEqual(ligature, plain)
     }
 
-    func testReaderTakesMissingFieldsForNullAndIgnoresUnknownOnes() throws {
+    func testReaderTakesNullForMissingFieldAndIgnoresUnknownOnes() throws {
         let text = """
         {
           "futureField": 1,
-          "metadata": { "schemaVersion": 5, "somethingNew": true },
+          "metadata": { "schemaVersion": 5, "somethingNew": true, "encryption": null, "deviceId": null },
+          "encryptedData": null,
           "data": {
             "services": [
               {
                 "name": "Example",
                 "secret": "JBSWY3DPEHPK3PXP",
                 "order": { "position": 0 },
-                "otp": { "source": "manual", "extra": [] },
+                "createdAt": 1790000000000,
+                "badge": null,
+                "otp": { "extra": [], "counter": null },
                 "updatedAt": 1796250000000,
-                "icon": { "selected": "Label", "iconCollection": { "id": "A5B3FB65-4EC5-43E6-8EC1-49E24CA9E7AD" } }
+                "icon": { "iconCollection": { "id": "A5B3FB65-4EC5-43E6-8EC1-49E24CA9E7AD" } }
               }
             ],
             "groups": []
@@ -250,7 +241,8 @@ final class ExchangeFileV5Tests: XCTestCase {
         XCTAssertFalse(file.isEncrypted)
         let service = try XCTUnwrap(file.data?.services.first)
         XCTAssertNil(service.serviceTypeID)
-        XCTAssertNil(service.createdAt)
+        XCTAssertNil(service.otp.source)
+        XCTAssertNil(service.icon.selected)
         XCTAssertNil(service.badge)
         XCTAssertNil(service.groupId)
         XCTAssertNil(service.otp.digits)
@@ -294,6 +286,48 @@ final class ExchangeFileV5Tests: XCTestCase {
 
         XCTAssertEqual(file.data?.services.count, 2)
         XCTAssertNil(file.data?.deleted)
+    }
+
+    // MARK: - Enumerated values
+
+    func testEnumeratedValuesAreReadWhateverTheirCase() {
+        XCTAssertEqual(ServiceSource(exchangeValue: "Manual"), .manual)
+        XCTAssertEqual(ServiceSource(exchangeValue: "manual"), .manual)
+        XCTAssertEqual(ServiceSource(exchangeValue: "LINK"), .link)
+        XCTAssertNil(ServiceSource(exchangeValue: "scan"))
+        XCTAssertNil(ServiceSource(exchangeValue: nil))
+
+        XCTAssertEqual(ExchangeData2.IconTypeString(exchangeValue: "label"), .label)
+        XCTAssertEqual(ExchangeData2.IconTypeString(exchangeValue: "ICONCOLLECTION"), .iconCollection)
+        XCTAssertEqual(ExchangeData2.IconTypeString(exchangeValue: nil), .iconCollection)
+
+        XCTAssertEqual(TintColor.fromExchangeValue("lightblue"), .lightBlue)
+        XCTAssertEqual(TintColor.fromExchangeValue("LightBlue"), .lightBlue)
+        XCTAssertNil(TintColor.fromExchangeValue("Magenta"))
+    }
+
+    func testServiceKeepsItsSourceAndIconKind() throws {
+        let services = tree().services.map(\.legacy)
+
+        XCTAssertEqual(services.map { ServiceSource(exchangeValue: $0.otp.source) }, [.link, .manual])
+        XCTAssertEqual(services.map(\.icon.selected), [.iconCollection, .label])
+    }
+
+    func testCipherAndKeyDerivationNamesAreReadWhateverTheirCase() throws {
+        var json = try jsonObject(try XCTUnwrap(encode(tree(), password: "correct horse")))
+        var metadata = try XCTUnwrap(json["metadata"] as? [String: Any])
+        var encryption = try XCTUnwrap(metadata["encryption"] as? [String: Any])
+        var kdf = try XCTUnwrap(encryption["kdf"] as? [String: Any])
+        kdf["algorithm"] = "Argon2id"
+        encryption["kdf"] = kdf
+        encryption["cipher"] = "AES-256-GCM"
+        metadata["encryption"] = encryption
+        json["metadata"] = metadata
+        let file = try decode(try JSONSerialization.data(withJSONObject: json))
+
+        guard case .success = ExchangeFileV5.decrypt(file, password: "correct horse") else {
+            return XCTFail("The file should open")
+        }
     }
 
     // MARK: - Groups
@@ -360,14 +394,13 @@ private extension ExchangeFileV5Tests {
                         algorithm: "SHA1",
                         counter: nil,
                         tokenType: "TOTP",
-                        source: "link",
+                        source: "Link",
                         link: "otpauth://totp/Example:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example"
                     ),
-                    createdAt: 1_790_000_000_000,
                     updatedAt: 1_796_250_000_000,
                     badge: .init(color: "Red"),
                     icon: .init(
-                        selected: .iconCollection,
+                        selected: "IconCollection",
                         label: .init(text: "EX", backgroundColor: "Blue"),
                         iconCollection: .init(id: "A5B3FB65-4EC5-43E6-8EC1-49E24CA9E7AD")
                     ),
@@ -386,14 +419,13 @@ private extension ExchangeFileV5Tests {
                         algorithm: nil,
                         counter: nil,
                         tokenType: nil,
-                        source: "manual",
+                        source: "Manual",
                         link: nil
                     ),
-                    createdAt: nil,
                     updatedAt: 1_796_250_000_000,
                     badge: nil,
                     icon: .init(
-                        selected: .label,
+                        selected: "Label",
                         label: nil,
                         iconCollection: .init(id: "A5B3FB65-4EC5-43E6-8EC1-49E24CA9E7AD")
                     ),

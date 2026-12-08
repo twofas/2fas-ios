@@ -198,10 +198,6 @@ extension ImportFromFileInteractor {
                     guard let updatedAt = item.updatedAt else { return date }
                     return Date(timeIntervalSince1970: TimeInterval(Double(updatedAt) / 1000.0))
                 }()
-                let creationDate: Date = {
-                    guard let createdAt = item.createdAt else { return modificationDate }
-                    return Date(timeIntervalSince1970: TimeInterval(Double(createdAt) / 1000.0))
-                }()
                 let itemServiceTypeID: ServiceTypeID? = {
                     if let id = item.serviceTypeID {
                         return UUID(uuidString: id)
@@ -223,7 +219,7 @@ extension ImportFromFileInteractor {
                 }()
                 let labelColor: TintColor = {
                     guard let colorString = icon?.label?.backgroundColor,
-                          let tintColor = TintColor.fromImportString(colorString) else { return .random }
+                          let tintColor = TintColor.fromExchangeValue(colorString) else { return .random }
                     return tintColor
                 }()
                 let labelTitle: String = {
@@ -234,7 +230,7 @@ extension ImportFromFileInteractor {
                 }()
                 let badgeColor: TintColor? = {
                     guard let colorString = item.badge?.color else { return nil }
-                    return TintColor.fromImportString(colorString)
+                    return TintColor.fromExchangeValue(colorString)
                 }()
                 let otpAuth: String? = item.otp.link
                 
@@ -259,7 +255,7 @@ extension ImportFromFileInteractor {
                     additionalInfo: item.otp.account?.sanitizeInfo(),
                     rawIssuer: item.otp.issuer,
                     modifiedAt: modificationDate,
-                    createdAt: creationDate,
+                    createdAt: modificationDate,
                     tokenPeriod: period,
                     tokenLength: digits,
                     badgeColor: badgeColor,
@@ -272,7 +268,7 @@ extension ImportFromFileInteractor {
                     trashingDate: nil,
                     counter: item.otp.counter,
                     tokenType: tokenType,
-                    source: .link,
+                    source: ServiceSource(exchangeValue: item.otp.source) ?? .link,
                     otpAuth: otpAuth,
                     order: item.order.position,
                     sectionID: sectionID

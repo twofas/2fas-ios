@@ -945,7 +945,7 @@ public struct ExchangeKDFParameters: Codable, Equatable {
     )
 
     public var isSupported: Bool {
-        algorithm == Self.argon2id
+        algorithm.lowercased() == Self.argon2id
             && version == Self.argon2Version13
             && (1...64).contains(iterations)
             && (8 * 1024...1024 * 1024).contains(memoryKiB)

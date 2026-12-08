@@ -118,7 +118,11 @@ private extension MainRepositoryImpl {
                         backgroundColor: s.labelColor.toExportString
                     )
 
-                    return .init(selected: iconType, label: label, iconCollection: .init(id: s.iconTypeID.uuidString))
+                    return .init(
+                        selected: iconType.rawValue,
+                        label: label,
+                        iconCollection: .init(id: s.iconTypeID.uuidString)
+                    )
                 }()
                 return ExchangeData5.Service(
                     name: s.name,
@@ -133,10 +137,9 @@ private extension MainRepositoryImpl {
                         algorithm: s.algorithm.rawValue,
                         counter: s.counter,
                         tokenType: s.tokenType.rawValue,
-                        source: s.source.rawValue,
+                        source: s.source.exchangeValue,
                         link: s.otpAuth
                     ),
-                    createdAt: s.createdAt.exchangeTimestamp,
                     updatedAt: s.modifiedAt.exchangeTimestamp,
                     badge: badge,
                     icon: icon,

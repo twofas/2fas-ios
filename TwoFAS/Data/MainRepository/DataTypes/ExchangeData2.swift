@@ -42,7 +42,6 @@ public struct ExchangeData2: Codable {
         public let serviceTypeID: String? // UUID string or null if unknown/manual
         public let order: Order
         public let otp: Otp
-        public let createdAt: Int?
         public let updatedAt: Int?
         public let badge: Badge?
         public let icon: Icon
@@ -65,7 +64,7 @@ public struct ExchangeData2: Codable {
         public let iconCollection: IconCollection
     }
     
-    public enum IconTypeString: String, Codable {
+    public enum IconTypeString: String, Codable, CaseIterable {
         case label = "Label"
         case iconCollection = "IconCollection"
     }

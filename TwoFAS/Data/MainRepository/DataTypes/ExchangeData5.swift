@@ -18,10 +18,11 @@
 //
 
 import Foundation
+import Common
 import Sync
 
-/// Writing never omits a field: one without a value is written as `null`. Reading takes a missing field for `null`
-/// and ignores the unknown ones.
+/// A field either has a value or isn't in the file: nothing is written as `null`. Reading takes `null` for a missing
+/// field, ignores the unknown ones and compares the enumerated values case-insensitively.
 public struct ExchangeData5: Codable {
     public static let schemaVersion = 5
     public static let cipherName = "aes-256-gcm"
@@ -35,18 +36,6 @@ public struct ExchangeData5: Codable {
         public let deviceId: String?
         public let deviceName: String?
         public let encryption: Encryption?
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(schemaVersion, forKey: .schemaVersion)
-            try container.encode(appOrigin, forKey: .appOrigin)
-            try container.encode(appVersionCode, forKey: .appVersionCode)
-            try container.encode(appVersionName, forKey: .appVersionName)
-            try container.encode(updatedAt, forKey: .updatedAt)
-            try container.encode(deviceId, forKey: .deviceId)
-            try container.encode(deviceName, forKey: .deviceName)
-            try container.encode(encryption, forKey: .encryption)
-        }
     }
 
     public struct Encryption: Codable {
@@ -84,7 +73,7 @@ public struct ExchangeData5: Codable {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(services, forKey: .services)
             try container.encode(groups, forKey: .groups)
-            try container.encode(deleted, forKey: .deleted)
+            try container.encodeIfPresent(deleted, forKey: .deleted)
         }
     }
 
@@ -97,21 +86,9 @@ public struct ExchangeData5: Codable {
             public let algorithm: String?
             public let counter: Int?
             public let tokenType: String?
-            public let source: String
+            /// `Manual` or `Link`
+            public let source: String?
             public let link: String?
-
-            public func encode(to encoder: Encoder) throws {
-                var container = encoder.container(keyedBy: CodingKeys.self)
-                try container.encode(account, forKey: .account)
-                try container.encode(issuer, forKey: .issuer)
-                try container.encode(digits, forKey: .digits)
-                try container.encode(period, forKey: .period)
-                try container.encode(algorithm, forKey: .algorithm)
-                try container.encode(counter, forKey: .counter)
-                try container.encode(tokenType, forKey: .tokenType)
-                try container.encode(source, forKey: .source)
-                try container.encode(link, forKey: .link)
-            }
         }
 
         public struct Order: Codable {
@@ -132,16 +109,10 @@ public struct ExchangeData5: Codable {
                 public let id: String
             }
 
-            public let selected: ExchangeData2.IconTypeString
+            /// `IconCollection` or `Label`
+            public let selected: String?
             public let label: Label?
             public let iconCollection: IconCollection
-
-            public func encode(to encoder: Encoder) throws {
-                var container = encoder.container(keyedBy: CodingKeys.self)
-                try container.encode(selected, forKey: .selected)
-                try container.encode(label, forKey: .label)
-                try container.encode(iconCollection, forKey: .iconCollection)
-            }
         }
 
         public let name: String
@@ -149,25 +120,10 @@ public struct ExchangeData5: Codable {
         public let serviceTypeID: String?
         public let order: Order
         public let otp: Otp
-        public let createdAt: Int64?
         public let updatedAt: Int64?
         public let badge: Badge?
         public let icon: Icon
         public let groupId: String?
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(name, forKey: .name)
-            try container.encode(secret, forKey: .secret)
-            try container.encode(serviceTypeID, forKey: .serviceTypeID)
-            try container.encode(order, forKey: .order)
-            try container.encode(otp, forKey: .otp)
-            try container.encode(createdAt, forKey: .createdAt)
-            try container.encode(updatedAt, forKey: .updatedAt)
-            try container.encode(badge, forKey: .badge)
-            try container.encode(icon, forKey: .icon)
-            try container.encode(groupId, forKey: .groupId)
-        }
     }
 
     public struct Group: Codable {
@@ -200,7 +156,7 @@ public struct ExchangeData5: Codable {
             try container.encode(id, forKey: .id)
             try container.encode(name, forKey: .name)
             try container.encode(isExpanded, forKey: .isExpanded)
-            try container.encode(updatedAt, forKey: .updatedAt)
+            try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
         }
     }
 
@@ -263,8 +219,8 @@ public struct ExchangeData5: Codable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(metadata, forKey: .metadata)
-        try container.encode(data, forKey: .data)
-        try container.encode(encryptedData, forKey: .encryptedData)
+        try container.encodeIfPresent(data, forKey: .data)
+        try container.encodeIfPresent(encryptedData, forKey: .encryptedData)
     }
 
     private struct SchemaVersionOnly: Decodable {
@@ -338,7 +294,7 @@ public enum ExchangeFileV5 {
     public static func decrypt(_ file: ExchangeData5, password: String) -> DecryptResult {
         guard let encryption = file.metadata.encryption,
               let encryptedData = file.encryptedData,
-              encryption.cipher == ExchangeData5.cipherName,
+              encryption.cipher.lowercased() == ExchangeData5.cipherName,
               encryption.kdf.isSupported,
               let salt = Data(base64Encoded: encryption.salt), !salt.isEmpty,
               let nonce = Data(base64Encoded: encryption.nonce),
@@ -395,18 +351,50 @@ extension ExchangeData5.Service {
                 algorithm: otp.algorithm,
                 counter: otp.counter,
                 tokenType: otp.tokenType,
-                source: otp.source,
+                source: otp.source ?? ServiceSource.link.exchangeValue,
                 link: otp.link
             ),
-            createdAt: createdAt.map { Int($0) },
             updatedAt: updatedAt.map { Int($0) },
             badge: badge.map { .init(color: $0.color) },
             icon: .init(
-                selected: icon.selected,
+                selected: .init(exchangeValue: icon.selected),
                 label: icon.label.map { .init(text: $0.text, backgroundColor: $0.backgroundColor) },
                 iconCollection: .init(id: icon.iconCollection.id)
             ),
             groupId: groupId
         )
+    }
+}
+
+// MARK: - Enumerated values
+
+extension ServiceSource {
+    /// The value as the file holds it
+    var exchangeValue: String {
+        switch self {
+        case .manual: "Manual"
+        case .link: "Link"
+        }
+    }
+
+    /// - Returns: `nil` for a missing or unknown value
+    init?(exchangeValue: String?) {
+        guard let exchangeValue, let source = Self(rawValue: exchangeValue.lowercased()) else { return nil }
+        self = source
+    }
+}
+
+extension ExchangeData2.IconTypeString {
+    /// Missing and unknown values mean the icon from the collection
+    init(exchangeValue: String?) {
+        self = Self.allCases.first { $0.rawValue.caseInsensitiveCompare(exchangeValue ?? "") == .orderedSame }
+            ?? .iconCollection
+    }
+}
+
+extension TintColor {
+    /// The colour of the name written in a file, whatever its case
+    static func fromExchangeValue(_ value: String) -> TintColor? {
+        allCases.first { $0.toExportString.caseInsensitiveCompare(value) == .orderedSame }
     }
 }

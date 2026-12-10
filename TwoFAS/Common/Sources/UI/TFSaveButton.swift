@@ -19,10 +19,11 @@
 
 import SwiftUI
 
-/// Prominent save/confirm action for navigation bars.
+/// Save/confirm action for navigation bars: the system "done" button.
 ///
-/// When enabled the button is filled with the app tint and a white label.
-/// When disabled it collapses to a plain, dimmed label.
+/// On iOS 26 and later this is the system confirm button (the prominent checkmark), which the
+/// system dims while the action is unavailable. `title` names the action for VoiceOver and is
+/// the button's label on earlier systems, where there is no system confirm button.
 ///
 /// ```swift
 /// ToolbarItem(placement: .topBarTrailing) {
@@ -47,19 +48,16 @@ public struct TFSaveButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
-            Text(title)
-                .textStyle(.body, .emphasized)
-                .foregroundStyle(isEnabled ? .graysWhite : .labelsVibrantTertiary)
+        if #available(iOS 26.0, *) {
+            Button(role: .confirm, action: action)
+                .tint(.accentsBrand)
+                .accessibilityLabel(title)
+                .disabled(!isEnabled)
+        } else {
+            Button(title, action: action)
+                .fontWeight(.semibold)
+                .tint(.accentsBrand)
+                .disabled(!isEnabled)
         }
-        .modify {
-            if isEnabled {
-                $0.buttonStyle(.borderedProminent)
-                    .tint(.accentsBrand)
-            } else {
-                $0
-            }
-        }
-        .disabled(!isEnabled)
     }
 }

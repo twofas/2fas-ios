@@ -72,11 +72,13 @@ struct MainScreenModalView<Content: View, Footer: View>: View {
             Text(title)
                 .textStyle(.headline)
                 .foregroundStyle(.labelsPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             
             Text(subtitle)
                 .multilineTextAlignment(.center)
                 .textStyle(.subheadline)
                 .foregroundStyle(.labelsSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, .XXXXXXXL)
     }

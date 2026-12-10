@@ -37,4 +37,16 @@ extension View {
             }
         }
     }
+
+    /// Keeps the navigation bar in place while the content scrolls. On a short screen (the
+    /// iPhone Duo front display) the system otherwise minimizes the bar on scroll, taking the
+    /// title and the trailing action (Pair, Save) away while the keyboard scrolls a form.
+    @ViewBuilder
+    func navigationBarStaysOnScroll() -> some View {
+        if #available(iOS 27.0, *) {
+            toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+    }
 }

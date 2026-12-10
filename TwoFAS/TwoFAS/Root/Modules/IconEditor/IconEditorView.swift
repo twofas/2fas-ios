@@ -50,6 +50,7 @@ struct IconEditorView: View {
         .background(.backgroundsPrimaryElevated)
         .navigationTitle(T.Tokens.editIcon)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarStaysOnScroll()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 TFSaveButton(T.Commons.save, isEnabled: presenter.isSaveEnabled) {

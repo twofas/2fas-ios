@@ -40,6 +40,7 @@ final class BackupAdvancedFlowController: FlowController {
         parent: BackupAdvancedFlowControllerParent
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = BackupAdvancedFlowController(viewController: hosting)
         flowController.parent = parent

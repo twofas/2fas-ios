@@ -74,6 +74,7 @@ final class TransferFlowController: FlowController {
         parent: TransferFlowControllerParent
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = TransferFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.transferModuleInteractor()
@@ -379,6 +380,7 @@ private extension TransferFlowController {
                     .navigationBarBackButtonHidden()
             )
         )
+        hosting.ignoreKeyboardSafeArea()
         hosting.view.backgroundColor = AppColor.backgroundsPrimary.uiColor
         hosting.navigationItem.setHidesBackButton(true, animated: false)
         exportLoadingViewController = hosting

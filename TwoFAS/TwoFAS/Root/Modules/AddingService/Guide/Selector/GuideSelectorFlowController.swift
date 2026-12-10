@@ -44,6 +44,7 @@ final class GuideSelectorFlowController: FlowController {
         parent: GuideSelectorFlowControllerParent
     ) -> GuideSelectorFlowController {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = GuideSelectorFlowController(viewController: hosting)
         flowController.parent = parent
 

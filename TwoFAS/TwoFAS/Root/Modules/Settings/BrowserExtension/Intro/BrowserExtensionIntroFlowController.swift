@@ -58,6 +58,7 @@ final class BrowserExtensionIntroFlowController: FlowController {
         navigationController: UINavigationController
     ) -> UIHostingController<AnyView> {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.title = T.Browser.browserExtension
         let flowController = BrowserExtensionIntroFlowController(viewController: hosting)
         flowController.parent = parent

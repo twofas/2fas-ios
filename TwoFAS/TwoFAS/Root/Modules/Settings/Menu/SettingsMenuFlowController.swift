@@ -82,6 +82,7 @@ final class SettingsMenuFlowController: FlowController {
         // Native navigation chrome: the settings list shows a native title bar
         // (the bar is never hidden).
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = SettingsMenuFlowController(viewController: hosting)
         flowController.parent = parent

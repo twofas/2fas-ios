@@ -102,6 +102,7 @@ extension CameraScannerFlowController: CameraScannerFlowControlling {
             self?.dismissModal()
         }, cancel: nil)
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         viewController.present(vc, animated: true, completion: nil)
@@ -113,6 +114,7 @@ extension CameraScannerFlowController: CameraScannerFlowControlling {
             self?.dismissModal()
         }, cancel: nil)
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         viewController.present(vc, animated: true, completion: nil)
@@ -123,6 +125,7 @@ extension CameraScannerFlowController: CameraScannerFlowControlling {
             self?.dismissModal()
         }, cancel: nil)
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         viewController.present(vc, animated: true, completion: nil)
@@ -163,6 +166,7 @@ extension CameraScannerFlowController: CameraScannerFlowControlling {
             })
         
         let vc = UIHostingController(rootView: lastPass)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         viewController.present(vc, animated: true, completion: nil)

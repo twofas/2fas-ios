@@ -40,6 +40,7 @@ final class BrowserExtensionFailureFlowController: FlowController {
         parent: BrowserExtensionFailureFlowControllerParent
     ) {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = BrowserExtensionFailureFlowController(viewController: hosting)
         flowController.parent = parent
 

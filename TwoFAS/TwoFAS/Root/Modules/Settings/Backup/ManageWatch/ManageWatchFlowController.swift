@@ -41,6 +41,7 @@ final class ManageWatchFlowController: FlowController {
         parent: ManageWatchFlowControllerParent
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = ManageWatchFlowController(viewController: hosting)
         let interactor = ModuleInteractorFactory.shared.manageWatchModuleInteractor()
         flowController.parent = parent

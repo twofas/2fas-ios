@@ -50,6 +50,7 @@ final class NewsPlainFlowController: FlowController {
 
     static func create(parent: NewsPlainFlowControllerParent) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = NewsPlainFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.newsModuleInteractor()

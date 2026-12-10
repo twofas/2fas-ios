@@ -66,6 +66,7 @@ final class AppSecurityFlowController: FlowController {
         parent: AppSecurityFlowControllerParent
     ) -> (UIViewController, AppSecurityFlowController) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = AppSecurityFlowController(viewController: hosting)
         flowController.parent = parent

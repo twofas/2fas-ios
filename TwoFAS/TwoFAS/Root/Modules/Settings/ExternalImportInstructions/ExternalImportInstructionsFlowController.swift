@@ -43,6 +43,7 @@ final class ExternalImportInstructionsFlowController: FlowController {
         service: ExternalImportService
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = ExternalImportInstructionsFlowController(viewController: hosting)
         flowController.parent = parent
         let presenter = ExternalImportInstructionsPresenter(

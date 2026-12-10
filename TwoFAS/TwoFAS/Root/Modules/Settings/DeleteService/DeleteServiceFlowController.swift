@@ -40,6 +40,7 @@ final class DeleteServiceFlowController: FlowController {
         serviceData: ServiceData
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = DeleteServiceFlowController(viewController: hosting)
         flowController.parent = parent
 

@@ -52,6 +52,7 @@ final class AppleWatchFlowController: FlowController {
         parent: AppleWatchFlowControllerParent
     ) -> UIHostingController<AnyView> {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.title = T.Settings.appleWatch
         let flowController = AppleWatchFlowController(viewController: hosting)
         flowController.parent = parent

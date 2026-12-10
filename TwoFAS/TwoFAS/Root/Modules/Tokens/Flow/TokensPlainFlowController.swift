@@ -520,6 +520,7 @@ private extension TokensPlainFlowController {
             })
         
         let vc = UIHostingController(rootView: google)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         presentationHost.present(vc, animated: true, completion: nil)
@@ -542,6 +543,7 @@ private extension TokensPlainFlowController {
             })
         
         let vc = UIHostingController(rootView: lastPass)
+        vc.ignoreKeyboardSafeArea()
         vc.view.backgroundColor = .clear
         vc.configureAsModal()
         presentationHost.present(vc, animated: true, completion: nil)

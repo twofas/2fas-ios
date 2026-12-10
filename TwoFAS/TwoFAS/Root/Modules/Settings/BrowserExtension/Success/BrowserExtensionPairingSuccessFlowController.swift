@@ -37,6 +37,7 @@ final class BrowserExtensionSuccessFlowController: FlowController {
         parent: BrowserExtensionSuccessFlowControllerParent
     ) {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = BrowserExtensionSuccessFlowController(viewController: hosting)
         flowController.parent = parent
 

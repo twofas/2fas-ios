@@ -103,6 +103,7 @@ final class NewPINFlowController: FlowController {
         interactor: NewPINModuleInteracting
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = NewPINFlowController(viewController: hosting)
         flowController.parent = parent

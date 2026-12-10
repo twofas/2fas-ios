@@ -38,6 +38,7 @@ final class BackupDeleteFlowController: FlowController {
         parent: BackupDeleteFlowControllerParent
     ) {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = BackupDeleteFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.backupDeleteModuleInteractor()

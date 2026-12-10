@@ -41,6 +41,7 @@ final class TrashServiceFlowController: FlowController {
         serviceData: ServiceData
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         if #available(iOS 26.0, *) {
             // Transparent so the sheet's system Liquid Glass background shows through.
             hosting.view.backgroundColor = .clear

@@ -38,6 +38,7 @@ final class IntroductionFlowController: FlowController {
         parent: IntroductionFlowControllerParent
     ) {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.view.layer.contentsFormat = .RGBA16Float
         hosting.view.backgroundColor = AppColor.backgroundsPrimary.uiColor
         let flowController = IntroductionFlowController(viewController: hosting)

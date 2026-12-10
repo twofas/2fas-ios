@@ -56,6 +56,7 @@ final class AboutFlowController: FlowController {
         parent: AboutFlowControllerParent
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = AboutFlowController(viewController: hosting)
         flowController.parent = parent

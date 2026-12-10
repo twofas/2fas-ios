@@ -42,6 +42,7 @@ final class BrowserExtensionPairingPlainFlowController: FlowController {
         extensionID: ExtensionID
     ) -> NavigationBarHiddenHostingController<AnyView> {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = BrowserExtensionPairingPlainFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory

@@ -46,6 +46,7 @@ final class ExportQuestionFlowController: ObservableObject {
         let hosting = UIHostingController(
             rootView: AnyView(ExportQuestionView(presenter: presenter, exportType: exportType))
         )
+        hosting.ignoreKeyboardSafeArea()
         hosting.title = T.Settings.exportTitleTokens
         hosting.view.backgroundColor = AppColor.backgroundsPrimary.uiColor
 

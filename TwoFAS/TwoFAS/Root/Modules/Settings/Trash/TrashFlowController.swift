@@ -52,6 +52,7 @@ final class TrashFlowController: FlowController {
         parent: TrashFlowControllerParent
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = TrashFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.trashModuleInteractor()

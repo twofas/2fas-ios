@@ -77,6 +77,7 @@ final class GoogleImportFlowController: FlowController {
         showsCloseButton: Bool
     ) -> (viewController: UIViewController, flowController: GoogleImportFlowController) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.view.backgroundColor = AppColor.backgroundsPrimary.uiColor
         let flowController = GoogleImportFlowController(viewController: hosting)
         flowController.parent = parent

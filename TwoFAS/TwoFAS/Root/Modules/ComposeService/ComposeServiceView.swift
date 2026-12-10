@@ -60,6 +60,7 @@ struct ComposeServiceView: View {
             .background(.backgroundsPrimaryElevated)
             .navigationTitle(T.Commons.edit)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarStaysOnScroll()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

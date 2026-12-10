@@ -102,6 +102,7 @@ struct AddingServiceManuallyView: View {
             }
             .navigationTitle(T.Tokens.addTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarStaysOnScroll()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

@@ -63,6 +63,7 @@ struct LabelComposeView: View {
         .background(.backgroundsPrimaryElevated)
         .navigationTitle(T.Tokens.changeLabel)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarStaysOnScroll()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 TFSaveButton(T.Commons.save, isEnabled: presenter.isSaveEnabled) {

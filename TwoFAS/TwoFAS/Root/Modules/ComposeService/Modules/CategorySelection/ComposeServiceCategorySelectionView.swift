@@ -47,6 +47,7 @@ struct ComposeServiceCategorySelectionView: View {
         .background(.backgroundsPrimaryElevated)
         .navigationTitle(T.Tokens.selectGroup)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarStaysOnScroll()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

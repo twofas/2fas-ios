@@ -116,6 +116,7 @@ extension SelectFromGalleryFlowController: SelectFromGalleryFlowControlling {
         }
         
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         configureViewController(vc)
         parentViewController?.present(vc, animated: true, completion: nil)
     }
@@ -149,6 +150,7 @@ extension SelectFromGalleryFlowController: SelectFromGalleryFlowControlling {
         }
         
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         configureViewController(vc)
         parentViewController?.present(vc, animated: true, completion: nil)
     }
@@ -158,6 +160,7 @@ extension SelectFromGalleryFlowController: SelectFromGalleryFlowControlling {
             self?.parent?.galleryServiceWasCreated(serviceData: serviceData)
         }
         let vc = UIHostingController(rootView: advice)
+        vc.ignoreKeyboardSafeArea()
         vc.configureAsPhoneFullscreenModal()
         
         if parentViewController?.presentedViewController != nil {
@@ -181,6 +184,7 @@ extension SelectFromGalleryFlowController: SelectFromGalleryFlowControlling {
         }
         
         let vc = UIHostingController(rootView: errorView)
+        vc.ignoreKeyboardSafeArea()
         configureViewController(vc)
         parentViewController?.present(vc, animated: true, completion: nil)
     }
@@ -216,6 +220,7 @@ extension SelectFromGalleryFlowController: SelectFromGalleryFlowControlling {
             })
         
         let vc = UIHostingController(rootView: lastPass)
+        vc.ignoreKeyboardSafeArea()
         configureViewController(vc)
         parentViewController?.present(vc, animated: true, completion: nil)
     }

@@ -55,6 +55,7 @@ final class BackupMenuFlowController: FlowController {
         parent: BackupMenuFlowControllerParent
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = BackupMenuFlowController(viewController: hosting)
         flowController.parent = parent

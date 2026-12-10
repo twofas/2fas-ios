@@ -72,6 +72,7 @@ final class VerifyPINFlowController: FlowController {
         let hosting: UIHostingController<AnyView> = native
             ? UIHostingController(rootView: AnyView(EmptyView()))
             : NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = VerifyPINFlowController(viewController: hosting)
         flowController.parent = parent

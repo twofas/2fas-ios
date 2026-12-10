@@ -55,6 +55,7 @@ final class PushNotificationPermissionPlainFlowController: FlowController {
         extensionID: ExtensionID?
     ) -> UIHostingController<AnyView> {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = PushNotificationPermissionPlainFlowController(viewController: hosting)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.pushNotificationPermissionModuleInteractor()

@@ -37,6 +37,7 @@ final class BackupManageEncryptionFlowController: FlowController {
         parent: BackupManageEncryptionFlowControllerParent
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = BackupManageEncryptionFlowController(viewController: hosting)
         flowController.parent = parent

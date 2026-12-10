@@ -49,6 +49,7 @@ final class DebugFlowController: FlowController {
         parent: DebugFlowControllerParent
     ) -> UIViewController {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = DebugFlowController(viewController: hosting)
         flowController.parent = parent

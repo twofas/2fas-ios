@@ -37,6 +37,7 @@ final class BrowserExtensionPairingAlreadyPairedFlowController: FlowController {
         parent: BrowserExtensionPairingAlreadyPairedFlowControllerParent
     ) {
         let hosting = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         let flowController = BrowserExtensionPairingAlreadyPairedFlowController(viewController: hosting)
         flowController.parent = parent
 

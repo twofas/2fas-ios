@@ -45,6 +45,7 @@ final class AddingServiceTokenViewController: UIViewController, AddingServiceTok
         }
 
         let vc = UIHostingController(rootView: token)
+        vc.ignoreKeyboardSafeArea()
         vc.willMove(toParent: self)
         addChild(vc)
         view.addSubview(vc.view)

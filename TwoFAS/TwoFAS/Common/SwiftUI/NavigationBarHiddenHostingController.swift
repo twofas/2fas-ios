@@ -44,3 +44,9 @@ final class NavigationBarHiddenHostingController<Content: View>: UIHostingContro
         }
     }
 }
+
+extension UIHostingController {
+    func ignoreKeyboardSafeArea() {
+        safeAreaRegions = .container
+    }
+}

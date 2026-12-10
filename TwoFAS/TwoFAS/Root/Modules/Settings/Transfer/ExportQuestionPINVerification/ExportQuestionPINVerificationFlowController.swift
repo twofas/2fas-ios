@@ -38,6 +38,7 @@ final class ExportQuestionPINVerificationFlowController: FlowController {
         parent: ExportQuestionPINVerificationFlowControllerParent
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = ExportQuestionPINVerificationFlowController(viewController: hosting)
         flowController.parent = parent

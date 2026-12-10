@@ -40,6 +40,7 @@ final class WidgetWarningFlowController: FlowController {
         let hostingController = UIHostingController(
             rootView: WidgetWarning(action: {}, cancel: {})
         )
+        hostingController.ignoreKeyboardSafeArea()
         let flowController = WidgetWarningFlowController(viewController: hostingController)
         flowController.parent = parent
         let interactor = ModuleInteractorFactory.shared.widgetWarningModuleInteractor()

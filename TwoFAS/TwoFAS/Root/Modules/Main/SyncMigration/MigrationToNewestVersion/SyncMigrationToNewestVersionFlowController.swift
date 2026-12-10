@@ -37,6 +37,7 @@ final class SyncMigrationToNewestVersionFlowController: FlowController {
         parent: SyncMigrationToNewestVersionFlowControllerParent
     ) -> (MigrationResult) -> Void {
         let hostingController = NavigationBarHiddenHostingController(rootView: AnyView(EmptyView()))
+        hostingController.ignoreKeyboardSafeArea()
         let flowController = SyncMigrationToNewestVersionFlowController(viewController: hostingController)
         flowController.parent = parent
         let presenter = SyncMigrationToNewestVersionPresenter(

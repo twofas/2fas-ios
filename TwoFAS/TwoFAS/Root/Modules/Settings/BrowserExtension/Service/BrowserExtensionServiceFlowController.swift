@@ -40,6 +40,7 @@ final class BrowserExtensionServiceFlowController: FlowController {
         id: String
     ) {
         let hosting = UIHostingController(rootView: AnyView(EmptyView()))
+        hosting.ignoreKeyboardSafeArea()
         hosting.hidesBottomBarWhenPushed = false
         let flowController = BrowserExtensionServiceFlowController(viewController: hosting)
         flowController.parent = parent

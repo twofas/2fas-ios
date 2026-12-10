@@ -85,6 +85,7 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
+            // swiftlint:disable:next unowned_variable_capture
             self.perform { [unowned self] in
                 self.urlRequest(for: request)
             } completion: { [weak self] data, response, error in
@@ -111,6 +112,7 @@ final class NetworkCall {
     func handleCall(with request: NetworkRequestFormat, completion: @escaping (Result<Void, NetworkError>) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
+            // swiftlint:disable:next unowned_variable_capture
             self.perform { [unowned self] in
                 self.urlRequest(for: request)
             } completion: { [weak self] data, response, error in
@@ -126,6 +128,7 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
+            // swiftlint:disable:next unowned_variable_capture
             self.perform { [unowned self] in
                 self.urlRequest(for: request, data: data)
             } completion: { [weak self] data, response, error in
@@ -141,6 +144,7 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
+            // swiftlint:disable:next unowned_variable_capture
             self.perform { [unowned self] in
                 self.urlRequest(for: request, data: data)
             } completion: { [weak self] data, response, error in
@@ -155,6 +159,7 @@ final class NetworkCall {
     ) {
         queue.async { [weak self] in
             guard let self else { return }
+            // swiftlint:disable:next unowned_variable_capture
             self.perform { [unowned self] in
                 self.urlRequest(for: request)
             } completion: { [weak self] data, response, error in

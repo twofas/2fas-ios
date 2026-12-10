@@ -20,6 +20,7 @@
 import XCTest
 @testable import NetworkStack
 
+// swiftlint:disable:next balanced_xctest_lifecycle
 final class NetworkCallRetryTests: XCTestCase {
     private struct Request: NetworkRequestFormat {
         let method: HTTPMethod = .GET
@@ -133,7 +134,9 @@ private final class StubURLProtocol: URLProtocol {
         }
     }
     
+    // swiftlint:disable:next static_over_final_class
     override class func canInit(with request: URLRequest) -> Bool { true }
+    // swiftlint:disable:next static_over_final_class
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     
     override func startLoading() {

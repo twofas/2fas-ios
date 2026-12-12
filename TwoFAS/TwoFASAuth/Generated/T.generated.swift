@@ -880,6 +880,8 @@ internal enum T {
     internal static let cameraTitle = T.tr("Localizable", "commons__camera_title", fallback: "Point your camera at the screen to scan the QR code")
     /// Cancel
     internal static let cancel = T.tr("Localizable", "commons__cancel", fallback: "Cancel")
+    /// Check
+    internal static let check = T.tr("Localizable", "commons__check", fallback: "Check")
     /// Clear
     internal static let clear = T.tr("Localizable", "commons__clear", fallback: "Clear")
     /// Close

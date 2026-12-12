@@ -83,14 +83,10 @@ struct EncryptedByUserPasswordSyncView: View {
                                         TFSuccessView(title: T.Commons.successEx)
                                     }
                                 }
-                                if isFocused == nil || isFocused == false {
+                                if presenter.isDone {
                                     VStack {
-                                        TFButton(doneLabel(), variant: .borderedProminent, size: .large) {
-                                            if presenter.isDone {
-                                                presenter.close()
-                                            } else {
-                                                presenter.onCheckPassword()
-                                            }
+                                        TFButton(T.Commons.done, variant: .borderedProminent, size: .large) {
+                                            presenter.close()
                                         }
                                         .disabled(!presenter.checkPasswordEnabled)
                                     }
@@ -110,25 +106,25 @@ struct EncryptedByUserPasswordSyncView: View {
             .closeToolbar {
                 presenter.close()
             }
+            .toolbar {
+                if !presenter.isWorking, !presenter.isDone {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        TFSaveButton(checkLabel, isEnabled: presenter.checkPasswordEnabled) {
+                            presenter.onCheckPassword()
+                        }
+                    }
+                }
+            }
             .onAppear {
                 isFocused = true
             }
         }
     }
     
-    private func doneLabel() -> String {
-        if presenter.isDone {
-            T.Commons.done
-        } else {
-            if presenter.isRemovingPassword {
-                T.backupSettingsPasswordRemoveTitle
-            } else if presenter.isVerifyingPassword {
-                T.Commons.continue
-            } else {
-                T.Backup.checkPassword
-            }
-        }
+    private var checkLabel: String {
+        presenter.isVerifyingPassword ? T.Commons.continue : T.Commons.check
     }
+
     @ViewBuilder
     private func labelFail(_ description: String) -> some View {
         Label(

@@ -152,6 +152,15 @@ private struct MissingKeyPasswordView: View {
         .navigationTitle(T.Backup.missingKeyPasswordTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(presenter.isVerifyingPassword)
+        .toolbar {
+            if !presenter.isVerifyingPassword {
+                ToolbarItem(placement: .topBarTrailing) {
+                    TFSaveButton(T.Commons.check, isEnabled: presenter.canCheckPassword) {
+                        presenter.onCheckPassword()
+                    }
+                }
+            }
+        }
         .onAppear {
             isFocused = true
         }
@@ -187,11 +196,6 @@ private struct MissingKeyPasswordView: View {
 
             Spacer()
                 .frame(maxHeight: .infinity)
-
-            TFButton(T.Backup.checkPassword, variant: .borderedProminent, size: .large) {
-                presenter.onCheckPassword()
-            }
-            .disabled(!presenter.canCheckPassword)
         }
     }
 }

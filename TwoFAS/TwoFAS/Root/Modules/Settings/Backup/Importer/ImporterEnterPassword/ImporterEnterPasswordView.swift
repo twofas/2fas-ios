@@ -57,30 +57,20 @@ struct ImporterEnterPasswordView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-
-            AdaptiveReadableContainer {
-                VStack(spacing: .L) {
-                    TFButton(
-                        T.Commons.continue,
-                        variant: .borderedProminent,
-                        size: .large
-                    ) {
-                        focusedField = nil
-                        presenter.handlePreimport()
-                    }
-                    .disabled(!presenter.isDecryptEnabled)
-
-                    TFCancelButton(T.Commons.cancel) {
-                        presenter.handleCancel()
-                    }
-                }
-            }
         }
         .background(.backgroundsPrimary)
         .navigationTitle(T.Backup.encryptionEnterPassword)
         .navigationBarTitleDisplayMode(.inline)
         .closeToolbar {
             presenter.handleCancel()
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                TFSaveButton(T.Commons.continue, isEnabled: presenter.isDecryptEnabled) {
+                    focusedField = nil
+                    presenter.handlePreimport()
+                }
+            }
         }
         .onChange(of: presenter.password) { _, newValue in
             presenter.handleChange(newValue)
@@ -91,7 +81,5 @@ struct ImporterEnterPasswordView: View {
             }
         }
         .dismissKeyboardOnTapOutside()
-        .minimumBottomSpacing()
-        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 }

@@ -64,7 +64,7 @@ struct BackupSetPasswordView: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
 
-            if !presenter.isApplyingChanges {
+            if showsResult, !presenter.isApplyingChanges {
                 AdaptiveReadableContainer {
                     VStack(spacing: .L) {
                         if presenter.hasFailed {
@@ -77,10 +77,8 @@ struct BackupSetPasswordView: View {
                                 variant: .borderedProminent,
                                 size: .large
                             ) {
-                                focusedField = nil
                                 presenter.handleContinue()
                             }
-                            .disabled(!presenter.isDone && !presenter.isContinueEnabled)
                         }
                     }
                 }
@@ -94,15 +92,31 @@ struct BackupSetPasswordView: View {
         .toolbar {
             if embedsNavigationStack, showsCloseInTitleBar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        presenter.handleClose()
-                    } label: {
-                        Image(icon: .xmark)
+                    if #available(iOS 26, *) {
+                        Button {
+                            presenter.handleClose()
+                        } label: {
+                            Image(icon: .xmark)
+                        }
+                    } else {
+                        Button {
+                            presenter.handleClose()
+                        } label: {
+                            Image(icon: .xmark)
+                        }
+                        .tint(.accentsBrand)
+                    }
+                }
+            }
+            if !showsResult {
+                ToolbarItem(placement: .topBarTrailing) {
+                    TFSaveButton(T.Commons.set, isEnabled: presenter.isContinueEnabled) {
+                        focusedField = nil
+                        presenter.handleContinue()
                     }
                 }
             }
         }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: presenter.password1) { _, newValue in
             presenter.handleFirstChanged(newValue)
         }

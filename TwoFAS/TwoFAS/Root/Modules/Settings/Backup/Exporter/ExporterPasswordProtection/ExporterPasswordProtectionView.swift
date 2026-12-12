@@ -76,31 +76,20 @@ struct ExporterPasswordProtectionView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-
-            AdaptiveReadableContainer {
-                VStack(spacing: .L) {
-                    TFButton(
-                        T.Backup.saveAndExport,
-                        variant: .borderedProminent,
-                        size: .large
-                    ) {
-                        focusedField = nil
-                        presenter.handleExport()
-                    }
-                    .disabled(!presenter.isExportEnabled)
-
-                    TFCancelButton(T.Commons.cancel) {
-                        presenter.handleCancel()
-                    }
-                }
-                .padding(.bottom, .XL)
-            }
         }
         .navigationTitle(T.backupSettingsPasswordSetTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .closeToolbar {
             presenter.handleCancel()
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                TFSaveButton(T.Commons.set, isEnabled: presenter.isExportEnabled) {
+                    focusedField = nil
+                    presenter.handleExport()
+                }
+            }
         }
         .onChange(of: presenter.password1) { _, newValue in
             presenter.handleFirstChanged(newValue)
@@ -114,8 +103,6 @@ struct ExporterPasswordProtectionView: View {
             }
         }
         .dismissKeyboardOnTapOutside()
-        .minimumBottomSpacing()
         .background(.backgroundsPrimary)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 }

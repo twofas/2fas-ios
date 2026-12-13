@@ -137,6 +137,8 @@ extension RootFlowController: RootFlowControlling {
         typealias Config = UnlockTransition.Login
 
         view.isUserInteractionEnabled = false
+        // Make the main window key so Active search can show its keyboard during the transition.
+        window?.makeKey()
         UIViewPropertyAnimator(duration: Config.duration, curve: .easeIn) {
             view.transform = CGAffineTransform(scaleX: Config.scale, y: Config.scale)
         }

@@ -33,7 +33,7 @@ final class LocalStorageCipherCoreTests: XCTestCase {
     }
 
     func testPrepareForWritingIsNoop() throws {
-        XCTAssertNoThrow(try core.prepareForWriting())
+        XCTAssertNoThrow(core.prepareForWriting())
         XCTAssertEqual(core.state, .available)
     }
 

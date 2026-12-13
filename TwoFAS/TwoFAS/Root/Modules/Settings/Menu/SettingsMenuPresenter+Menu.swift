@@ -37,7 +37,8 @@ extension SettingsMenuPresenter {
                     icon: .symbol(.cloudFill),
                     title: T.Backup._2fasBackup,
                     accessory: .arrow,
-                    action: .navigation(navigatesTo: .backup)
+                    action: .navigation(navigatesTo: .backup),
+                    showsBadge: interactor.hasSyncError
                 )
             ]
         )

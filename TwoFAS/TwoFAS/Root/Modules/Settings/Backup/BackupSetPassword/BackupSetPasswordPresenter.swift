@@ -32,6 +32,8 @@ final class BackupSetPasswordPresenter {
     var isDone = false
     var migrationError: String?
 
+    var hasFailed: Bool { migrationError != nil }
+
     var isContinueEnabled: Bool {
         !password1.isEmpty
             && !password2.isEmpty
@@ -78,6 +80,10 @@ final class BackupSetPasswordPresenter {
 
     func handleClose() {
         flowController.close()
+    }
+
+    func handleTryAgain() {
+        migrationError = nil
     }
 
     func handleContinue() {
@@ -131,6 +137,7 @@ private extension BackupSetPasswordPresenter {
 
     func applyChanges() {
         guard isContinueEnabled else { return }
+        migrationError = nil
         isApplyingChanges = true
         interactor.setApplayinChanges()
         interactor.setPassword(password1)

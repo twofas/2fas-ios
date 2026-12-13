@@ -90,6 +90,13 @@ protocol UserDefaultsRepository: AnyObject {
     var successSyncDate: Date? { get }
     func saveSuccessSyncDate(_ date: Date?)
     
+    /// The error the backup stopped on, as `SyncErrorRecorder` saves it
+    var syncError: [String: String]? { get }
+    func saveSyncError(_ error: [String: String]?)
+    /// The backup was on when the app last heard of it – an error counts only when it ended a backup that was on
+    var wasSyncOn: Bool { get }
+    func setWasSyncOn(_ value: Bool)
+    
     var registrationDate: Date? { get }
     func saveRegistrationDate(_ date: Date)
     

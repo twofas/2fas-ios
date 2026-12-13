@@ -127,6 +127,13 @@ struct SettingsMenuView: View {
                             .textStyle(.body)
                             .foregroundStyle(.labelsSecondary)
                     }
+                    if cell.showsBadge {
+                        Circle()
+                            .fill(.accentsBrand)
+                            .frame(width: 10, height: 10)
+                            .transition(.scale.combined(with: .opacity))
+                            .accessibilityLabel(T.Backup.cloudErrorTitle)
+                    }
                     Image(icon: .chevronRight)
                         .textStyle(.subheadline, .emphasized)
                         .foregroundStyle(.labelsTertiary)

@@ -35,6 +35,21 @@ final class SettingsMenuPresenter {
     init(flowController: SettingsMenuFlowControlling, interactor: SettingsMenuModuleInteracting) {
         self.flowController = flowController
         self.interactor = interactor
+        // The badge of the Backup row
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSyncErrorChanged),
+            name: .syncErrorDidChange,
+            object: nil
+        )
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func handleSyncErrorChanged() {
+        reload()
     }
 }
 

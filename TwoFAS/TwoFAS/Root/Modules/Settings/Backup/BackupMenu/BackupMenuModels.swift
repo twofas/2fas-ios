@@ -65,6 +65,7 @@ enum BackupNavigationAction: Hashable {
     case manageBackup
     case advanced
     case reloadKeys
+    case disableAndForgetAll
 }
 
 enum BackupNavigationToggle: Hashable {

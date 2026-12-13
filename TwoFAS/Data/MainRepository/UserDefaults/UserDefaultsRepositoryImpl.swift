@@ -43,6 +43,8 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
         case wasPassPromoSeen
         case passPromoDateNavigatedToAppStore
         case syncSuccessDate
+        case syncError
+        case wasSyncOn
         case localNotificationPublicationDate
         case localNotificationPublicationID
         case localNotificationWasRead
@@ -271,6 +273,26 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
     }
     func saveSuccessSyncDate(_ date: Date?) {
         userDefaults.set(date, forKey: Keys.syncSuccessDate.rawValue)
+        userDefaults.synchronize()
+    }
+    
+    // MARK: - Sync error
+    
+    var syncError: [String: String]? {
+        userDefaults.dictionary(forKey: Keys.syncError.rawValue) as? [String: String]
+    }
+    
+    func saveSyncError(_ error: [String: String]?) {
+        userDefaults.set(error, forKey: Keys.syncError.rawValue)
+        userDefaults.synchronize()
+    }
+    
+    var wasSyncOn: Bool {
+        userDefaults.bool(forKey: Keys.wasSyncOn.rawValue)
+    }
+    
+    func setWasSyncOn(_ value: Bool) {
+        userDefaults.set(value, forKey: Keys.wasSyncOn.rawValue)
         userDefaults.synchronize()
     }
 

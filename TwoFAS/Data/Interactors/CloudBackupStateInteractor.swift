@@ -36,6 +36,7 @@ public protocol CloudBackupStateInteracting: AnyObject {
     var isCloudBackupSyncing: Bool { get }
     var isCloudBackupSynced: Bool { get }
     var encryptionTypeIsUser: Bool { get }
+    var backupEncryption: CloudEncryptionType? { get }
     
     func toggleBackup()
     
@@ -51,10 +52,14 @@ public protocol CloudBackupStateInteracting: AnyObject {
     func clearSaveSuccessSync()
     
     func exportKeys() -> (salt: Data, systemKey: Data)?
-    func importKeys(salt: Data, systemKey: Data, password: String?)
+    func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult
     func packKeys(salt: Data, systemKey: Data) -> Data?
     func unpackKeys(from jsonData: Data) -> (salt: Data, systemKey: Data)?
     func reloadKeys()
+    func debugDisableAndForgetAll()
+    func createEncryptionElements()
+    var usesLocalSystemKey: Bool { get }
+    func promoteLocalSystemKey() -> Bool
 
     var allServicesRemovedPending: Bool { get }
     func markAllServicesRemovedAsPending()
@@ -101,6 +106,7 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
     var isCloudBackupSynced: Bool { mainRepository.isCloudBackupSynced }
     var isCloudBackupSyncing: Bool { mainRepository.isCloudBackupSyncing }
     var encryptionTypeIsUser: Bool { mainRepository.cloudCurrentEncryption == .user }
+    var backupEncryption: CloudEncryptionType? { mainRepository.cloudBackupEncryption }
     
     var successSyncDate: Date? {
         mainRepository.successSyncDate
@@ -179,8 +185,8 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
         mainRepository.cloudExportKeys()
     }
     
-    func importKeys(salt: Data, systemKey: Data, password: String?) {
-        mainRepository.cloudImportKeys(salt: salt, systemKey: systemKey, password: password)
+    func importKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult {
+        mainRepository.cloudImportKeys(salt: salt, systemKey: systemKey)
     }
     
     func packKeys(salt: Data, systemKey: Data) -> Data? {
@@ -193,6 +199,25 @@ extension CloudBackupStateInteractor: CloudBackupStateInteracting {
     
     func reloadKeys() {
         mainRepository.cloudReloadKeys()
+    }
+
+    func debugDisableAndForgetAll() {
+        Log("CloudBackupStateInteractor - DEBUG disable and forget all", module: .interactor)
+        mainRepository.cloudDebugDisableAndForgetAll()
+        saveStates()
+        stateChanged?()
+    }
+
+    func createEncryptionElements() {
+        mainRepository.cloudCreateEncryptionElements()
+    }
+
+    var usesLocalSystemKey: Bool {
+        mainRepository.cloudUsesLocalSystemKey
+    }
+
+    func promoteLocalSystemKey() -> Bool {
+        mainRepository.cloudPromoteLocalSystemKey()
     }
 
     var allServicesRemovedPending: Bool {
@@ -235,7 +260,10 @@ private extension CloudBackupStateInteractor {
     
     func isAvailableCheck() -> Bool {
         switch mainRepository.cloudCurrentState {
-        case .unknown, .disabledNotAvailable: return false
+        // A backup that was stopped can be turned on again (it's tried once more) or off by the user
+        // – and one that waits for space in iCloud can be turned off
+        case .disabledNotAvailable(let reason): return reason.isStopOfTheBackup || reason == .overQuota
+        case .unknown: return false
         default: return true
         }
     }

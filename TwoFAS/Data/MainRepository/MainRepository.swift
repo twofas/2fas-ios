@@ -150,6 +150,9 @@ protocol MainRepository: AnyObject {
     var isCloudBackupSyncing: Bool { get }
     var successSyncDate: Date? { get }
     var cloudCurrentState: CloudState { get }
+    /// The error that ended the backup, kept until the next sync starts or the user dismisses it
+    var cloudSyncError: CloudState.NotAvailableReason? { get }
+    func clearCloudSyncError()
     func registerForCloudStateChanges(_ listener: @escaping CloudStateListener, id: CloudStateListenerID)
     func unregisterForCloudStageChanges(with id: CloudStateListenerID)
     func enableCloudBackup()
@@ -177,25 +180,28 @@ protocol MainRepository: AnyObject {
     var cloudShowiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var cloudShowiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var cloudShowNeverVersionOfiCloud: (() -> Void)? { get set }
-    var cloudShowiCloudOverQuota: (() -> Void)? { get set }
-    var cloudShowMigrationGeneralError: (() -> Void)? { get set }
-    var cloudShowiCloudDisabledByUser: (() -> Void)? { get set }
-    var cloudShowiCloudUserProblem: (() -> Void)? { get set }
-    var cloudShowiCloudError: ((NSError?) -> Void)? { get set }
-    var cloudShowiCloudIncorrectService: ((String) -> Void)? { get set }
+    var cloudShowMissingSystemKey: (() -> Void)? { get set }
     var cloudCurrentEncryption: CloudEncryptionType? { get }
+    var cloudBackupEncryption: CloudEncryptionType? { get }
     func cloudChangePassword(_ password: String)
     func cloudSetMissingUserPassword(_ password: String)
-    func cloudMigrateToSystemPassword()
+    func cloudRecoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
+    func cloudMigrateToSystemPassword() -> Bool
     func cloudSwitchLocallyToUseSystemPassword()
     func cloudVerifyUserPassword(_ password: String, completion: @escaping (Bool) -> Void)
     // MARK: Encryption
     func cloudExportKeys() -> (salt: Data, systemKey: Data)?
-    func cloudImportKeys(salt: Data, systemKey: Data, password: String?)
+    func cloudImportKeys(salt: Data, systemKey: Data) -> CloudKeysImportResult
     func cloudPackKeys(salt: Data, systemKey: Data) -> Data?
     func cloudUnpackKeys(from jsonData: Data) -> (salt: Data, systemKey: Data)?
     func cloudReloadKeys()
-    
+    func cloudDebugDisableAndForgetAll()
+    func cloudCreateEncryptionElements()
+    var cloudUsesLocalSystemKey: Bool { get }
+    var cloudHasSharedSystemKey: Bool { get }
+    func cloudAdoptDeliveredSystemKey()
+    func cloudPromoteLocalSystemKey() -> Bool
+
     // MARK: - Import
     var fileURL: URL? { get set }
     func countNewServices(from services: [ServiceData]) -> Int

@@ -221,6 +221,17 @@ extension MainViewController {
             name: .quickActionRequested,
             object: nil
         )
+        notificationCenter.addObserver(
+            self,
+            selector: #selector(syncKeyProblemResolutionRequested),
+            name: .syncKeyProblemResolutionRequested,
+            object: nil
+        )
+    }
+
+    @objc
+    private func syncKeyProblemResolutionRequested() {
+        presenter.handleSyncKeyProblemResolutionRequested()
     }
 
     @objc

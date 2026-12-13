@@ -25,18 +25,32 @@ public protocol SyncMigrationInteracting: AnyObject {
     var showiCloudIsEncryptedByUser: (() -> Void)? { get set }
     var showiCloudIsEncryptedBySystem: (() -> Void)? { get set }
     var showNeverVersionOfiCloud: (() -> Void)? { get set }
+    var showMissingSystemKey: (() -> Void)? { get set }
     
     var migrationEndedSuccessfuly: (() -> Void)? { get set }
     var reencryptionEndedSuccessfuly: (() -> Void)? { get set }
     var migrationError: ((CloudState.NotAvailableReason) -> Void)? { get set }
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)? { get set }
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)? { get set }
+
     var currentEncryption: CloudEncryptionType { get }
     var currentCloudState: CloudState { get }
     
     func changePassword(_ password: String)
     func switchLocallyToUseSystemPassword()
-    func migrateToSystemPassword()
+    /// - Returns: `false` when the change can't be made – nothing is changed then.
+    func migrateToSystemPassword() -> Bool
     func setMissingUserPassword(_ password: String)
+    /// - Parameter completion: Called on the main thread; `false` when the password isn't the one the iCloud
+    ///   backup is encrypted with.
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void)
+    /// Reports the problem the sync is stopped with now (if any) again – for a screen that appears after it happened
+    func reportCurrentSyncProblem()
+    /// Asks again for what the backup is stopped on now, when that is a password, a key of another kind or a
+    /// newer version – for a screen that wasn't there when the sync stopped
+    func reportCurrentSyncStop()
+    func resumeBackupIfSystemKeyReturned() -> Bool
     
     /// The key of the password is derived off the main thread; `completion` is called on the main thread
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void)
@@ -87,6 +101,14 @@ final class SyncMigrationInteractor {
             mainRepository.cloudShowNeverVersionOfiCloud = newValue
         }
     }
+    var showMissingSystemKey: (() -> Void)? {
+        get {
+            mainRepository.cloudShowMissingSystemKey
+        }
+        set {
+            mainRepository.cloudShowMissingSystemKey = newValue
+        }
+    }
     
     var migrationEndedSuccessfuly: (() -> Void)? {
         get {
@@ -105,7 +127,10 @@ final class SyncMigrationInteractor {
         }
     }
     var migrationError: ((CloudState.NotAvailableReason) -> Void)?
-    
+
+    var showCantCreateEncryptionElements: (() -> Void)?
+    var showMissingKey: ((CloudState.NotAvailableReason.EncryptionError) -> Void)?
+
     private let mainRepository: MainRepository
     private let notificationCenter: NotificationCenter
     
@@ -134,12 +159,55 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
         mainRepository.cloudSwitchLocallyToUseSystemPassword()
     }
     
-    func migrateToSystemPassword() {
+    func migrateToSystemPassword() -> Bool {
         mainRepository.cloudMigrateToSystemPassword()
     }
     
     func setMissingUserPassword(_ password: String) {
         mainRepository.cloudSetMissingUserPassword(password)
+    }
+    
+    func recoverMissingUserKey(_ password: String, completion: @escaping (Bool) -> Void) {
+        mainRepository.cloudRecoverMissingUserKey(password, completion: completion)
+    }
+    
+    func reportCurrentSyncProblem() {
+        guard case .disabledNotAvailable(.encryptionError(let encryptionError)) = mainRepository.cloudCurrentState
+        else { return }
+        report(encryptionError)
+    }
+    
+    func reportCurrentSyncStop() {
+        guard case .disabledNotAvailable(let reason) = mainRepository.cloudCurrentState else { return }
+        switch reason {
+        case .cloudEncryptedUser: showiCloudIsEncryptedByUser?()
+        case .cloudEncryptedSystem: showiCloudIsEncryptedBySystem?()
+        case .newerVersion: showNeverVersionOfiCloud?()
+        case .overQuota, .disabledByUser, .useriCloudProblem, .error, .other, .incorrectService, .encryptionError:
+            break
+        }
+    }
+    
+    func resumeBackupIfSystemKeyReturned() -> Bool {
+        guard mainRepository.cloudSyncError == .encryptionError(encryptionError: .missingSystemKey) else {
+            return false
+        }
+        // Right after the start of the app it isn't known yet whether iCloud is available – the backup is
+        // turned on once it is. A backup that works, or is stopped on something else now, is left as it is.
+        switch mainRepository.cloudCurrentState {
+        case .disabledAvailable, .unknown, .disabledNotAvailable(.encryptionError(.missingSystemKey)): break
+        case .enabled, .disabledNotAvailable: return false
+        }
+        // The keychain is read when the app starts – the key may have been delivered since
+        mainRepository.cloudAdoptDeliveredSystemKey()
+        guard mainRepository.cloudHasSharedSystemKey else { return false }
+        Log(
+            "SyncMigrationInteractor: the backup stopped on a missing system key, which is here now – turning "
+            + "the backup on again",
+            module: .interactor
+        )
+        mainRepository.enableCloudBackup()
+        return true
     }
     
     func verifyPassword(_ password: String, completion: @escaping (Bool) -> Void) {
@@ -149,8 +217,20 @@ extension SyncMigrationInteractor: SyncMigrationInteracting {
     @objc
     func syncStateChanged() {
         switch mainRepository.cloudCurrentState {
+        case .disabledNotAvailable(.encryptionError(let encryptionError)):
+            // Not an error of the migration – it has its own screen with what can be done about it
+            report(encryptionError)
         case .disabledNotAvailable(let reason): migrationError?(reason)
         default: break
+        }
+    }
+    
+    private func report(_ encryptionError: CloudState.NotAvailableReason.EncryptionError) {
+        switch encryptionError {
+        case .cantCreateEncryptionElements: showCantCreateEncryptionElements?()
+        // Which screen or alert it is, is decided where it's shown
+        case .missingSystemKey, .missingUserKey, .missingAllKeys, .unreadableRecords:
+            showMissingKey?(encryptionError)
         }
     }
 }

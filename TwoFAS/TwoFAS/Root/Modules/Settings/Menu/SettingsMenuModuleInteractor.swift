@@ -28,6 +28,8 @@ protocol SettingsMenuModuleInteracting: AnyObject {
     var hasActiveBrowserExtension: Bool { get }
     var isBrowserExtensionAllowed: Bool { get }
     var is2PASSInstalled: Bool { get }
+    /// The backup was ended by an error the user didn't dismiss yet
+    var hasSyncError: Bool { get }
     
     func enableWidgets()
     func disableWidgets()
@@ -40,6 +42,7 @@ final class SettingsMenuModuleInteractor {
     private let pairingDeviceInteractor: PairingWebExtensionInteracting
     private let mdmInteractor: MDMInteracting
     private let appInfoInteractor: AppInfoInteracting
+    private let syncErrorInteractor: SyncErrorInteracting
     
     init(
         widgetsInteractor: WidgetsInteracting,
@@ -47,7 +50,8 @@ final class SettingsMenuModuleInteractor {
         networkStatusInteractor: NetworkStatusInteracting,
         pairingDeviceInteractor: PairingWebExtensionInteracting,
         mdmInteractor: MDMInteracting,
-        appInfoInteractor: AppInfoInteracting
+        appInfoInteractor: AppInfoInteracting,
+        syncErrorInteractor: SyncErrorInteracting
     ) {
         self.widgetsInteractor = widgetsInteractor
         self.protectionInteractor = protectionInteractor
@@ -55,6 +59,7 @@ final class SettingsMenuModuleInteractor {
         self.pairingDeviceInteractor = pairingDeviceInteractor
         self.mdmInteractor = mdmInteractor
         self.appInfoInteractor = appInfoInteractor
+        self.syncErrorInteractor = syncErrorInteractor
     }
 }
 
@@ -76,5 +81,9 @@ extension SettingsMenuModuleInteractor: SettingsMenuModuleInteracting {
     
     var is2PASSInstalled: Bool {
         appInfoInteractor.is2FASPASSInstalled
+    }
+    
+    var hasSyncError: Bool {
+        syncErrorInteractor.syncError != nil
     }
 }

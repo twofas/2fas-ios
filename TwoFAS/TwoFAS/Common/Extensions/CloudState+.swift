@@ -40,6 +40,18 @@ extension CloudState {
     }
 }
 
+extension CloudState.NotAvailableReason.EncryptionError {
+    var description: String {
+        switch self {
+        case .missingSystemKey: T.Backup.errorMissingSystemKey
+        case .missingUserKey: T.Backup.errorMissingUserKey
+        case .cantCreateEncryptionElements: T.Backup.errorCantCreateKeys
+        case .missingAllKeys: T.Backup.errorMissingAllKeys
+        case .unreadableRecords: T.Backup.errorUnreadableRecords
+        }
+    }
+}
+
 extension CloudState.NotAvailableReason {
     var description: String {
         switch self {
@@ -52,6 +64,7 @@ extension CloudState.NotAvailableReason {
         case .newerVersion: return T.Error.cloudBackupNewerVersion
         case .cloudEncryptedUser: return T.Backup.cloudEncryptedUser
         case .cloudEncryptedSystem: return T.Backup.cloudEncryptedSystem
+        case .encryptionError(let encryptionError): return encryptionError.description
         }
     }
 }

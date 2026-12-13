@@ -28,6 +28,14 @@ final class MainPresenter {
     private let interactor: MainModuleInteracting
     
     private var handlingViewIsVisible = false
+    /// The encryption problems of the backup the user has seen in this launch. The sync reports a problem every
+    /// time it stops on it; the screen is shown once.
+    private var presentedEncryptionErrors: [CloudState.NotAvailableReason.EncryptionError] = []
+    private var isMissingSystemKeyPending = false
+    /// What the backup is stopped on now (a password, a key of another kind, a newer version) was asked for or
+    /// shown. The sync says it once, when it stops – and nobody may be there to hear it: the main screen is
+    /// created after the onboarding, which is when the backup turns itself on.
+    private var isSyncStopReported = false
 
     init(flowController: MainFlowControlling, interactor: MainModuleInteracting) {
         self.flowController = flowController
@@ -37,18 +45,22 @@ final class MainPresenter {
         interactor.showMigrationToNewestVersion = { [weak flowController] in
             flowController?.toMigrationToNewestVersion()
         }
-        interactor.showiCloudIsEncryptedByUser = { [weak flowController] in
+        interactor.showiCloudIsEncryptedByUser = { [weak self, weak flowController] in
+            self?.isSyncStopReported = true
             flowController?.toiCloudIsEncryptedByUser()
         }
-        interactor.showiCloudIsEncryptedBySystemError = { [weak flowController] in
+        interactor.showiCloudIsEncryptedBySystemError = { [weak self, weak flowController] in
+            self?.isSyncStopReported = true
             flowController?.toiCloudIsEncryptedBySystemError()
         }
         interactor.showiCloudIsEncryptedBySystemSwitch = { [weak self, weak flowController] in
+            self?.isSyncStopReported = true
             flowController?.toiCloudIsEncryptedBySystemSwitch { [weak self] in
                 self?.interactor.switchCloudEncryptionToSystemKey()
             }
         }
-        interactor.showNeverVersionOfiCloud = { [weak flowController] in
+        interactor.showNeverVersionOfiCloud = { [weak self, weak flowController] in
+            self?.isSyncStopReported = true
             flowController?.toNeverVersionOfiCloud()
         }
         interactor.migrationEndedSuccessfuly = { [weak flowController] in
@@ -56,6 +68,16 @@ final class MainPresenter {
         }
         interactor.migrationError = { [weak flowController] error in
             flowController?.toMigrationError(error)
+        }
+        interactor.showCantCreateEncryptionElements = { [weak self] in
+            self?.presentEncryptionError(.cantCreateEncryptionElements)
+        }
+        interactor.showMissingKey = { [weak self] error in
+            self?.presentEncryptionError(error)
+        }
+        interactor.showMissingSystemKey = { [weak self] in
+            self?.isMissingSystemKeyPending = true
+            self?.handleMissingSystemKeyPending()
         }
     }
     
@@ -129,6 +151,7 @@ final class MainPresenter {
     
     func handleSyncCompletedSuccessfuly() {
         interactor.saveSuccessSync()
+        flowController.dropPendingSyncScreen()
     }
     
     func handleClearSyncCompletedSuccessfuly() {
@@ -142,6 +165,36 @@ final class MainPresenter {
 
     func handleSavePIN(_ PIN: String, pinType: PINType) {
         interactor.savePIN(PIN, ofType: pinType)
+    }
+
+    func handleMissingKeyResolved() {
+        // When the problem comes back, it's a new one
+        presentedEncryptionErrors = []
+        interactor.enableBackup()
+        handleMissingSystemKeyPending()
+    }
+
+    /// Asked for from the frame with the error of the backup, which may be from an earlier start of the app:
+    /// the backup isn't stopped on it now, it's off. It's turned on – the sync either works again (the key is
+    /// back) or stops on the keys and the screen is shown.
+    func handleSyncKeyProblemResolutionRequested() {
+        presentedEncryptionErrors = []
+        if interactor.isBackupStopped {
+            interactor.reportCurrentSyncProblem()
+        } else {
+            interactor.enableBackup()
+        }
+    }
+
+    func handleMissingSystemKeyPending() {
+        guard isMissingSystemKeyPending, !interactor.isAppLocked else { return }
+        guard interactor.usesLocalSystemKey else {
+            isMissingSystemKeyPending = false
+            return
+        }
+        if flowController.toMissingSystemKey() {
+            isMissingSystemKeyPending = false
+        }
     }
 }
 
@@ -180,6 +233,38 @@ private extension MainPresenter {
         } else {
             handleAuthRequest()
             handlingViewIsVisible = false
+            if interactor.resumeBackupIfSystemKeyReturned() {
+                // A key that is here, but isn't the one of the backup, stops the sync the same way again: the
+                // user already knows about it, the screen isn't shown with every start of the app
+                presentedEncryptionErrors.append(.missingSystemKey)
+            }
+            // What the sync stopped on while the app was locked or something else was on the screen
+            interactor.reportCurrentSyncProblem()
+            if interactor.isBackupStopped {
+                if isSyncStopReported {
+                    flowController.retryPendingSyncScreen()
+                } else {
+                    // The sync stopped before this screen was there to hear about it
+                    interactor.reportCurrentSyncStop()
+                }
+            } else {
+                // The backup works again or was turned off since – what it wanted to show doesn't apply
+                isSyncStopReported = false
+                flowController.dropPendingSyncScreen()
+            }
+            handleMissingSystemKeyPending()
+        }
+    }
+
+    func presentEncryptionError(_ error: CloudState.NotAvailableReason.EncryptionError) {
+        guard !interactor.isAppLocked, !presentedEncryptionErrors.contains(error) else { return }
+        let presented = switch error {
+        case .cantCreateEncryptionElements: flowController.toCantCreateEncryptionElements()
+        case .missingSystemKey, .missingUserKey, .missingAllKeys: flowController.toMissingKey(error)
+        case .unreadableRecords: flowController.toUnreadableRecords()
+        }
+        if presented {
+            presentedEncryptionErrors.append(error)
         }
     }
     

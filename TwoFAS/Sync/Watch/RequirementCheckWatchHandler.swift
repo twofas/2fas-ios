@@ -24,7 +24,8 @@ import CommonWatch
 final class RequirementCheckWatchHandler {
     var newerVersion: (() -> Void)?
     var cloudEncrypted: ((Info.Encryption?) -> Void)?
-    
+    var encryptionError: ((EncryptionError) -> Void)?
+
     private let encryptionHandler: SyncEncryptionWatchHandler
     private let infoHandler: InfoHandler
     
@@ -60,7 +61,8 @@ extension RequirementCheckWatchHandler: RequirementCheckHandling {
                     return true
                 }
                 
-                encryptionHandler.setEncryptedUserKey(encryptedUserKey)
+                let isLegacyTicket = infoRecord.recordID.zoneID.zoneName != Config.vaultV3
+                encryptionHandler.setEncryptedUserKey(encryptedUserKey, isLegacyTicket: isLegacyTicket)
                 
                 if !areEncryptionReferenceSame(info) { // password changed - pair again!
                     Log("RequirementCheckHandler - STOP: Different encryption reference!", module: .cloudSync)

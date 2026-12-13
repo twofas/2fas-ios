@@ -5972,7 +5972,7 @@
     "GCC_WARN_UNUSED_VARIABLE": "YES",
     "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 Two Factor Authentication Service, Inc. All rights reserved.",
     "IPHONEOS_DEPLOYMENT_TARGET": "18.6",
-    "MARKETING_VERSION": "6.0.6",
+    "MARKETING_VERSION": "6.0.7",
     "MTL_ENABLE_DEBUG_INFO[config=Debug]": "YES",
     "MTL_ENABLE_DEBUG_INFO[config=Production]": "NO",
     "MTL_ENABLE_DEBUG_INFO[config=Release]": "NO",

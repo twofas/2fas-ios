@@ -50,32 +50,38 @@ struct BackupSetPasswordView: View {
 
     private var content: some View {
         VStack(spacing: .zero) {
-            ScrollView {
+            if showsResult {
                 AdaptiveReadableContainer {
-                    if presenter.isDone {
-                        TFSuccessView(title: T.Backup.passwordSet)
-                    } else if presenter.isApplyingChanges {
-                        TFLoadingView(title: presenter.applyingChangesText)
-                            .padding(.top, .XXXXXL)
-                    } else {
+                    resultContent
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    AdaptiveReadableContainer {
                         formContent
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
 
             if !presenter.isApplyingChanges {
                 AdaptiveReadableContainer {
                     VStack(spacing: .L) {
-                        TFButton(
-                            T.Commons.continue,
-                            variant: .borderedProminent,
-                            size: .large
-                        ) {
-                            focusedField = nil
-                            presenter.handleContinue()
+                        if presenter.hasFailed {
+                            TFButton(T.Commons.tryAgain, variant: .borderedProminent, size: .large) {
+                                presenter.handleTryAgain()
+                            }
+                        } else {
+                            TFButton(
+                                T.Commons.continue,
+                                variant: .borderedProminent,
+                                size: .large
+                            ) {
+                                focusedField = nil
+                                presenter.handleContinue()
+                            }
+                            .disabled(!presenter.isDone && !presenter.isContinueEnabled)
                         }
-                        .disabled(!presenter.isDone && !presenter.isContinueEnabled)
                     }
                 }
             }
@@ -113,6 +119,21 @@ struct BackupSetPasswordView: View {
 
     private var showsCloseInTitleBar: Bool {
         !presenter.isApplyingChanges && !presenter.isDone
+    }
+
+    private var showsResult: Bool {
+        presenter.isDone || presenter.isApplyingChanges || presenter.hasFailed
+    }
+
+    @ViewBuilder
+    private var resultContent: some View {
+        if presenter.isDone {
+            TFSuccessView(title: T.Backup.passwordSet)
+        } else if presenter.isApplyingChanges {
+            TFLoadingView(title: presenter.applyingChangesText)
+        } else if let error = presenter.migrationError {
+            TFFailureView(title: T.Backup.enterPasswordFailure(error))
+        }
     }
 
     @ViewBuilder
@@ -156,13 +177,6 @@ struct BackupSetPasswordView: View {
                 )
             }
             .groupedSectionBackground(isElevated: true)
-
-            if let error = presenter.migrationError {
-                Label(error, icon: .xmarkCircleFill)
-                    .textStyle(.footnote)
-                    .foregroundStyle(.accentsOrange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
     }
 }

@@ -218,7 +218,9 @@ final class SyncMigrationTests: XCTestCase {
 
         let model = try XCTUnwrap(stack.context.persistentStoreCoordinator?.managedObjectModel)
         let expectedAttributes: [String: Set<String>] = [
-            "DeletedServiceCacheEntity": ["identifier", "deletedAt", "encryptedMetadata"],
+            "DeletedServiceCacheEntity": [
+                "identifier", "deletedAt", "encryptedMetadata", "encryptedPortableID"
+            ],
             "DeletedSectionCacheEntity": ["sectionID", "deletedAt", "metadata"]
         ]
         for (entityName, attributes) in expectedAttributes {
@@ -278,12 +280,61 @@ final class SyncMigrationTests: XCTestCase {
                 version
             )
         }
-        for version in ["Sync5", "Sync6"] {
+        for version in ["Sync5", "Sync6", "Sync7"] {
             XCTAssertFalse(
                 SyncInstance.requiresStateResetAfterMigration(from: CoreDataMigrationVersion(rawValue: version)),
                 version
             )
         }
+    }
+
+    /// Sync6 (6.0.4) → Sync7: the cached deletions stay as they are and can take the portable identifier
+    func testSync6StoreMigratesKeepingCachedDeletions() throws {
+        let identifier = Data(repeating: 9, count: SyncIdentifierKey.byteCount)
+        let deletedAt = Date(timeIntervalSinceReferenceDate: 720_000_000)
+        let sealedMetadata = Data("sealed-metadata".utf8)
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: try model(named: "Sync6"))
+        let store = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType,
+            configurationName: nil,
+            at: storeURL,
+            options: nil
+        )
+        let oldContext = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        oldContext.persistentStoreCoordinator = coordinator
+        try oldContext.performAndWait {
+            let deletion = NSEntityDescription.insertNewObject(
+                forEntityName: "DeletedServiceCacheEntity",
+                into: oldContext
+            )
+            deletion.setValue(identifier, forKey: "identifier")
+            deletion.setValue(deletedAt, forKey: "deletedAt")
+            deletion.setValue(sealedMetadata, forKey: "encryptedMetadata")
+            let section = NSEntityDescription.insertNewObject(
+                forEntityName: "DeletedSectionCacheEntity",
+                into: oldContext
+            )
+            section.setValue("SECTION-ID", forKey: "sectionID")
+            section.setValue(deletedAt, forKey: "deletedAt")
+            try oldContext.save()
+        }
+        try coordinator.remove(store)
+        let migrator = SyncInstance.makeMigrator(cipher: nil)
+        migrator.bundle = Bundle(for: SyncHandler.self)
+        XCTAssertTrue(migrator.requiresMigrationToCurrentVersion(at: storeURL))
+
+        let stack = openMigratedStack()
+
+        let deletion = try XCTUnwrap(DeletedServiceCacheEntity.find(on: stack.context, identifier: identifier).first)
+        XCTAssertEqual(DeletedServiceCacheEntity.listAll(on: stack.context).count, 1)
+        XCTAssertEqual(deletion.deletedAt, deletedAt)
+        XCTAssertEqual(deletion.encryptedMetadata, sealedMetadata)
+        XCTAssertNil(deletion.portableID)
+        XCTAssertEqual(DeletedSectionCacheEntity.find(on: stack.context, sectionID: "SECTION-ID").count, 1)
+        let portableID = ServicePortableID.make(secret: "JBSWY3DPEHPK3PXP")
+        try deletion.setPortableID(portableID)
+        stack.save()
+        XCTAssertEqual(deletion.portableID, portableID)
     }
 
     func testMigrationNotAllowedLeavesOldStoreUntouched() throws {

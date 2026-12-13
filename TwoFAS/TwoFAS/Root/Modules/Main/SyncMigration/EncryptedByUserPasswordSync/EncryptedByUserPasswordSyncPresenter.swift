@@ -122,9 +122,13 @@ private extension EncryptedByUserPasswordSyncPresenter {
             case .changePassword:
                 flowController.toChangePassword()
             case .removePassword:
+                guard interactor.removePassword() else {
+                    // Nothing was started, so no sync will say how it ended
+                    toFailure(.encryptionError(encryptionError: .missingSystemKey))
+                    return
+                }
                 isWorking = true
                 interactor.setApplayinChanges()
-                interactor.removePassword()
             }
         }
     }

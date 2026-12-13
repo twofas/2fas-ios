@@ -33,4 +33,9 @@ public extension Notification.Name {
     static let appStateDidChange = Notification.Name("appStateDidChange")
     static let quickActionRequested = Notification.Name("quickActionRequested")
     static let quickActionTokensRequested = Notification.Name("quickActionTokensRequested")
+    /// The error the backup stopped on was saved, replaced or cleared
+    static let syncErrorDidChange = Notification.Name("syncErrorDidChange")
+    /// The user wants to do something about the keys the backup stopped on – the screen that says what can be
+    /// done is asked for
+    static let syncKeyProblemResolutionRequested = Notification.Name("syncKeyProblemResolutionRequested")
 }

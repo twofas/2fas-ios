@@ -29,11 +29,25 @@ protocol MigrationHandling: AnyObject {
     var setFirstStart: Callback? { get set }
     var isMigratingToV3: Callback? { get set }
     var finishedMigratingToV3: Callback? { get set }
+    /// Whether this device has anything cached of the vault it syncs with (its Info record). `false` – nothing
+    /// is known, and which vault has the data is asked from the cloud again, whatever was remembered.
+    var isVaultKnown: (() -> Bool)? { get set }
+    var migrationAbandoned: ((_ dataIsInCurrentVault: Bool) -> Void)? { get set }
     
     var isMigrating: Bool { get }
     var isMigratingInV1Zone: Bool { get }
     
+    /// Finds out which vault to sync with.
+    /// - Returns: `false` when what is in the cloud couldn't be checked: nothing was decided and nothing was
+    ///   changed – this sync must not go on. The next one checks again.
+    ///
+    /// On the main queue, like everything else that reads what it decides (the vault in use, the migration).
     @MainActor
-    func checkIfMigrationNeeded() async
+    func checkIfMigrationNeeded() async -> Bool
     func migrateIfNeeded() -> Bool
+    /// The vault that was being read for the migration was retired by another device (which migrated it):
+    /// forgets the migration, so the cloud is checked again
+    func restartAfterVaultWasRetired()
+    /// The iCloud account changed: what this device knew about the vaults belongs to the other account
+    func accountChanged()
 }

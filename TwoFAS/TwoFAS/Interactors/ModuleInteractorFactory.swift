@@ -50,7 +50,8 @@ final class ModuleInteractorFactory {
             networkStatusInteractor: InteractorFactory.shared.networkStatusInteractor(),
             pairingDeviceInteractor: InteractorFactory.shared.pairingWebExtensionInteractor(),
             mdmInteractor: InteractorFactory.shared.mdmInteractor(),
-            appInfoInteractor: InteractorFactory.shared.appInfoInteractor()
+            appInfoInteractor: InteractorFactory.shared.appInfoInteractor(),
+            syncErrorInteractor: InteractorFactory.shared.syncErrorInteractor()
         )
     }
     
@@ -59,7 +60,8 @@ final class ModuleInteractorFactory {
             serviceListingInteractor: InteractorFactory.shared.serviceListingInteractor(),
             cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "BackupMenuModuleInteractor"),
             mdmInteractor: InteractorFactory.shared.mdmInteractor(),
-            appStateInteractor: InteractorFactory.shared.appStateInteractor()
+            appStateInteractor: InteractorFactory.shared.appStateInteractor(),
+            syncErrorInteractor: InteractorFactory.shared.syncErrorInteractor()
         )
     }
     
@@ -420,13 +422,29 @@ final class ModuleInteractorFactory {
             cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "")
         )
     }
+
+    func missingKeyModuleInteractor() -> MissingKeyModuleInteracting {
+        MissingKeyModuleInteractor(
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: ""),
+            syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor()
+        )
+    }
+
+    func importKeysModuleInteractor() -> ImportKeysModuleInteracting {
+        ImportKeysModuleInteractor(
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "")
+        )
+    }
     
     func manageWatchModuleInteractor() -> ManageWatchModuleInteracting {
         ManageWatchModuleInteractor(manageWatch: InteractorFactory.shared.watchPairingInteractor())
     }
     
     func backupSetPasswordModuleInteractor() -> BackupSetPasswordModalInteracting {
-        BackupSetPasswordModalInteractor(syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor())
+        BackupSetPasswordModalInteractor(
+            syncMigrationInteractor: InteractorFactory.shared.syncMigrationInteractor(),
+            cloudBackup: InteractorFactory.shared.cloudBackupStateInteractor(listenerID: "BackupSetPassword")
+        )
     }
     
     func backupManageEncryptionModuleInteractor() -> BackupManageEncryptionModuleInteracting {

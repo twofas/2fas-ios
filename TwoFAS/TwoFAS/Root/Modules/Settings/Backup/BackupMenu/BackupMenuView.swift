@@ -26,10 +26,15 @@ struct BackupMenuView: View {
 
     var body: some View {
         TFListScreen {
+            if let syncErrorMessage = presenter.syncErrorMessage {
+                syncErrorFrame(syncErrorMessage)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+            }
             ForEach(presenter.sections) { section in
                 sectionView(section)
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: presenter.syncErrorMessage)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.backgroundsPrimary)
         .navigationTitle(T.Backup._2fasBackup)
@@ -40,6 +45,56 @@ struct BackupMenuView: View {
         .onDisappear {
             presenter.viewWillDisappear()
         }
+    }
+
+    /// The error that ended the backup, until a new sync starts or the user closes it
+    private func syncErrorFrame(_ message: String) -> some View {
+        VStack(spacing: .XL) {
+            TFInfoContent(
+                icon: .systemImage(.exclamationmarkIcloud),
+                title: T.Backup.cloudErrorTitle,
+                description: message
+            )
+            if presenter.canResolveSyncError {
+                TFButton(T.Backup.cloudErrorResolveAction, variant: .bordered, size: .medium) {
+                    presenter.handleResolveSyncError()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, .XXL)
+        .padding(.vertical, .XL)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                presenter.handleDismissSyncError()
+            } label: {
+                // In a circle – a bare "X" doesn't look like something to tap
+                if #available(iOS 26.0, *) {
+                    Image(icon: .xmark)
+                        .textStyle(.footnote, .emphasized)
+                        .foregroundStyle(.labelsSecondary)
+                } else {
+                    Image(icon: .xmark)
+                        .textStyle(.footnote, .emphasized)
+                        .foregroundStyle(.labelsSecondary)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(.fillsTertiary))
+                        .contentShape(Circle())
+                }
+            }
+            .modify { button in
+                if #available(iOS 26.0, *) {
+                    button
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
+                } else {
+                    button.buttonStyle(.plain)
+                }
+            }
+            .padding(.M)
+            .accessibilityLabel(T.Commons.close)
+        }
+        .groupedSectionBackground()
     }
 
     @ViewBuilder

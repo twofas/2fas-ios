@@ -145,7 +145,7 @@ extension AppSecurityFlowController: VerifyPINFlowControllerParent {
     func hideVerifyPIN(for action: VerifyPINFlowController.Action) {
         presenter?.handleDidHidePINVerification()
         switch action {
-        case .disable, .change:
+        case .disable, .change, .enableAutoFillPINBypass:
             dismiss()
         case .authorize:
             guard let vc = _viewController?.children.first else { return }
@@ -187,6 +187,8 @@ extension AppSecurityFlowController: VerifyPINFlowControllerParent {
                     vc.didMove(toParent: nil)
                 }
             )
+        case .enableAutoFillPINBypass:
+            break
         }
     }
 }

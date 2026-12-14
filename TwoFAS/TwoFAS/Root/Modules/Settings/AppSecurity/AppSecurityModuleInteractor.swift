@@ -52,17 +52,20 @@ final class AppSecurityModuleInteractor {
     private let protectionInteractor: ProtectionInteracting
     private let appLockStateInteractor: AppLockStateInteracting
     private let mdmInteractor: MDMInteracting
+    private let autoFillInteractor: AutoFillInteracting
 
     private var isAuthorized = false
 
     init(
         protectionInteractor: ProtectionInteracting,
         appLockStateInteractor: AppLockStateInteracting,
-        mdmInteractor: MDMInteracting
+        mdmInteractor: MDMInteracting,
+        autoFillInteractor: AutoFillInteracting
     ) {
         self.protectionInteractor = protectionInteractor
         self.appLockStateInteractor = appLockStateInteractor
         self.mdmInteractor = mdmInteractor
+        self.autoFillInteractor = autoFillInteractor
     }
 }
 
@@ -119,6 +122,8 @@ extension AppSecurityModuleInteractor: AppSecurityModuleInteracting {
 
     func setPINOff() {
         protectionInteractor.setPINOff()
+        // Without a PIN there is nothing to bypass
+        autoFillInteractor.setPINBypassEnabled(false)
     }
 
     func savePIN(_ PIN: String, typeOfPIN: PINType) {

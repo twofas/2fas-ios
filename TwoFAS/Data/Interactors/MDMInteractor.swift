@@ -24,6 +24,7 @@ public protocol MDMInteracting: AnyObject {
     var isBackupBlocked: Bool { get }
     var isBiometryBlocked: Bool { get }
     var isBrowserExtensionBlocked: Bool { get }
+    var isAutoFillBlocked: Bool { get }
     var isLockoutAttemptsChangeBlocked: Bool { get }
     var isLockoutBlockTimeChangeBlocked: Bool { get }
     var isPasscodeRequried: Bool { get }
@@ -36,6 +37,7 @@ final class MDMInteractor {
     private let mainRepository: MainRepository
     private let pairingInteractor: PairingWebExtensionInteracting
     private let cloudBackupStateInteractor: CloudBackupStateInteracting
+    private let autoFillRules: AutoFillMDMRules
     
     private var syncDetermined = false
     private var syncDisabled = false
@@ -44,11 +46,13 @@ final class MDMInteractor {
         mainRepository: MainRepository,
         pairingInteractor: PairingWebExtensionInteracting,
         cloudBackupStateInteractor: CloudBackupStateInteracting,
+        autoFillInteractor: AutoFillInteracting,
         monitorCloudState: Bool
     ) {
         self.mainRepository = mainRepository
         self.pairingInteractor = pairingInteractor
         self.cloudBackupStateInteractor = cloudBackupStateInteractor
+        self.autoFillRules = AutoFillMDMRules(storage: mainRepository, autoFillInteractor: autoFillInteractor)
         
         if monitorCloudState {
             cloudBackupStateInteractor.stateChanged = { [weak self] in self?.syncStateDetermined() }
@@ -71,6 +75,10 @@ extension MDMInteractor: MDMInteracting {
     
     var isBrowserExtensionBlocked: Bool {
         mainRepository.mdmIsBrowserExtensionBlocked
+    }
+    
+    var isAutoFillBlocked: Bool {
+        mainRepository.mdmIsAutoFillBlocked
     }
     
     var isLockoutAttemptsChangeBlocked: Bool {
@@ -103,6 +111,8 @@ extension MDMInteractor: MDMInteracting {
             Log("MDMInteractor - disabling Browser Extension", module: .interactor)
             pairingInteractor.disableExtension(completion: { _ in })
         }
+        
+        autoFillRules.apply()
         
         if let lockoutAttempts = mainRepository.mdmLockoutAttempts {
             Log("MDMInteractor - setting Lockout Attemtps", module: .interactor)

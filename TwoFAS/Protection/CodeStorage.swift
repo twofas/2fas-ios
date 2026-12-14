@@ -59,5 +59,6 @@ public final class CodeStorage {
     public func remove() {
         storage.remove(for: .pinKey)
         storage.remove(for: .codeType)
+        storage.saveBool(for: .autoFillPINBypass, value: false)
     }
 }

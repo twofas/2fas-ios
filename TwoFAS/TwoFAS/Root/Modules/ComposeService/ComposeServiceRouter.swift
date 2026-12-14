@@ -33,6 +33,7 @@ final class ComposeServiceRouter {
     private var userIconInfoPresenter: UserIconInfoPresenter?
     private var advancedSummaryPresenter: ComposeServiceAdvancedSummaryPresenter?
     private var webExtensionPresenter: ComposeServiceWebExtensionPresenter?
+    private var autoFillAddressesPresenter: ComposeServiceAutoFillPresenter?
     private var categorySelectionPresenter: ComposeServiceCategorySelectionPresenter?
 
     // MARK: - Navigation intents (called by ComposeServicePresenter)
@@ -61,6 +62,12 @@ final class ComposeServiceRouter {
         let interactor = ModuleInteractorFactory.shared.composeServiceWebExtensionModuleInteractor(secret: secret)
         webExtensionPresenter = ComposeServiceWebExtensionPresenter(flowController: self, interactor: interactor)
         push(.browserExtension)
+    }
+
+    func showAutoFillAddresses(secret: String) {
+        let interactor = ModuleInteractorFactory.shared.composeServiceAutoFillModuleInteractor(secret: secret)
+        autoFillAddressesPresenter = ComposeServiceAutoFillPresenter(interactor: interactor)
+        push(.autoFillAddresses)
     }
 
     func showCategorySelection(selectedSection: SectionID?) {
@@ -95,6 +102,10 @@ final class ComposeServiceRouter {
             case .browserExtension:
                 if let webExtensionPresenter {
                     ComposeServiceWebExtensionView(presenter: webExtensionPresenter)
+                }
+            case .autoFillAddresses:
+                if let autoFillAddressesPresenter {
+                    ComposeServiceAutoFillView(presenter: autoFillAddressesPresenter)
                 }
             case .categorySelection:
                 if let categorySelectionPresenter {

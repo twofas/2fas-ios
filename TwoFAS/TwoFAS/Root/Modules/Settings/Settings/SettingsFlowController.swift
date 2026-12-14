@@ -187,6 +187,14 @@ extension SettingsFlowController: SettingsMenuFlowControllerParent {
         }
     }
 
+    func toAutoFill() {
+        if isCollapsed {
+            AutoFillSettingsFlowController.push(in: viewController.navigationNavi, parent: self)
+        } else {
+            AutoFillSettingsFlowController.showAsRoot(in: viewController.contentNavi, parent: self)
+        }
+    }
+
     func toAppleWatch() {
         if isCollapsed {
             AppleWatchFlowController.push(in: viewController.navigationNavi, parent: self)
@@ -231,3 +239,4 @@ extension SettingsFlowController: DebugFlowControllerParent {}
 #endif
 extension SettingsFlowController: TransferFlowControllerParent {}
 extension SettingsFlowController: AppearanceFlowControllerParent {}
+extension SettingsFlowController: AutoFillSettingsFlowControllerParent {}

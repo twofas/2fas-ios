@@ -34,6 +34,7 @@ final class ComposeServicePresenter {
     var iconTypeName = ""
     var isSaveEnabled = false
     var isWebExtensionActive = false
+    var autoFillAddressesCount = 0
     var revealedSecret: String?
     var isSetPINAlertPresented = false
     var serviceNameError: String?
@@ -74,6 +75,14 @@ extension ComposeServicePresenter {
 
     var isBrowserExtensionAllowed: Bool {
         interactor.isBrowserExtensionAllowed
+    }
+
+    var isAutoFillAddressesAvailable: Bool {
+        interactor.isAutoFillAddressesAvailable
+    }
+
+    var isOtherSectionVisible: Bool {
+        isBrowserExtensionAllowed || isAutoFillAddressesAvailable
     }
 
     var iconDetails: IconDetails {
@@ -125,6 +134,11 @@ extension ComposeServicePresenter {
     func handleBrowserExtension() {
         guard let secret = interactor.serviceData?.secret, interactor.webExtensionActive else { return }
         router?.showBrowserExtension(secret: secret)
+    }
+
+    func handleAutoFillAddresses() {
+        guard let secret = interactor.serviceData?.secret, interactor.isAutoFillAddressesAvailable else { return }
+        router?.showAutoFillAddresses(secret: secret)
     }
 
     func handleCategory() {
@@ -256,6 +270,7 @@ private extension ComposeServicePresenter {
         sectionTitle = interactor.selectedSectionTitle ?? T.Tokens.myTokens
         iconTypeName = interactor.iconTypeName
         isWebExtensionActive = interactor.webExtensionActive
+        autoFillAddressesCount = interactor.autoFillAddressesCount
         refreshStatus()
     }
 

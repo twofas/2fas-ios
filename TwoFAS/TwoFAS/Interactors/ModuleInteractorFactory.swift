@@ -139,7 +139,8 @@ final class ModuleInteractorFactory {
         AppSecurityModuleInteractor(
             protectionInteractor: InteractorFactory.shared.protectionInteractor(),
             appLockStateInteractor: InteractorFactory.shared.appLockStateInteractor(),
-            mdmInteractor: InteractorFactory.shared.mdmInteractor()
+            mdmInteractor: InteractorFactory.shared.mdmInteractor(),
+            autoFillInteractor: InteractorFactory.shared.autoFillInteractor()
         )
     }
     
@@ -221,7 +222,8 @@ final class ModuleInteractorFactory {
             notificationsInteractor: InteractorFactory.shared.notificationInteractor(),
             serviceDefinitionInteractor: InteractorFactory.shared.serviceDefinitionInteractor(),
             mdmInteractor: InteractorFactory.shared.mdmInteractor(),
-            qrCodeGeneratorInteractor: InteractorFactory.shared.qrCodeGeneratorInteractor()
+            qrCodeGeneratorInteractor: InteractorFactory.shared.qrCodeGeneratorInteractor(),
+            autoFillInteractor: InteractorFactory.shared.autoFillInteractor()
         )
     }
     
@@ -285,6 +287,13 @@ final class ModuleInteractorFactory {
         )
     }
     
+    func composeServiceAutoFillModuleInteractor(secret: String) -> ComposeServiceAutoFillModuleInteracting {
+        ComposeServiceAutoFillModuleInteractor(
+            autoFillInteractor: InteractorFactory.shared.autoFillInteractor(),
+            secret: secret
+        )
+    }
+    
     func pushNotificationPermissionModuleInteractor() -> PushNotificationPermissionModuleInteracting {
         PushNotificationPermissionModuleInteractor(
             pushNotificationsRegistrationInteractor: InteractorFactory.shared.pushNotificationRegistrationInteractor()
@@ -338,7 +347,8 @@ final class ModuleInteractorFactory {
             appInfoInteractor: InteractorFactory.shared.appInfoInteractor(),
             trashInteractor: InteractorFactory.shared.trashingServiceInteractor(),
             appStateInteractor: InteractorFactory.shared.appStateInteractor(),
-            mdmInteractor: InteractorFactory.shared.mdmInteractor()
+            mdmInteractor: InteractorFactory.shared.mdmInteractor(),
+            autoFillInteractor: InteractorFactory.shared.autoFillInteractor()
         )
     }
 
@@ -359,6 +369,10 @@ final class ModuleInteractorFactory {
     
     func appearanceModuleInteractor() -> AppearanceModuleInteracting {
         AppearanceModuleInteractor(appearanceInteractor: InteractorFactory.shared.appearanceInteractor())
+    }
+    
+    func autoFillSettingsModuleInteractor() -> AutoFillSettingsModuleInteracting {
+        AutoFillSettingsModuleInteractor(autoFillInteractor: InteractorFactory.shared.autoFillInteractor())
     }
     
     func addingServiceModuleInteractor() -> AddingServiceModuleInteracting {

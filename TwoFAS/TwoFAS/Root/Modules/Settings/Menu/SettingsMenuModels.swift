@@ -89,6 +89,7 @@ enum SettingsNavigationModule: Hashable {
     case about
     case transfer
     case appearance
+    case autoFill
     case appleWatch
     case openPass
     case appStorePass

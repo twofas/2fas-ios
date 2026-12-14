@@ -128,6 +128,55 @@ extension CategoryHandler: WidgetServiceHandlerType {
     }
 }
 
+extension CategoryHandler: AutoFillServiceHandlerType {
+    /// Sections without services are left out
+    public func listAll(search: String?, sort: SortType) -> [AutoFillCategory] {
+        let allSections = sectionHandler.listAll()
+        let allServices = serviceHandler.listAllForAutoFill(search: search, sort: sort)
+            .mapValues { $0.compactMap(\.autoFillService) }
+        
+        var result: [AutoFillCategory] = []
+        
+        if let servicesWithoutCategory = allServices[nil], !servicesWithoutCategory.isEmpty {
+            result.append(AutoFillCategory(name: nil, services: servicesWithoutCategory))
+        }
+        
+        result.append(contentsOf: allSections.compactMap { section -> AutoFillCategory? in
+            guard let services = allServices[section.sectionID], !services.isEmpty else { return nil }
+            return AutoFillCategory(name: section.title, services: services)
+        })
+        
+        return result
+    }
+    
+    public func service(for secret: String) -> AutoFillService? {
+        serviceHandler.findForAutoFill(secret: secret)?.autoFillService
+    }
+}
+
+private extension ServiceEntity {
+    /// `nil` when the content can't be decrypted
+    var autoFillService: AutoFillService? {
+        guard let content else { return nil }
+        return AutoFillService(
+            secret: content.secret,
+            name: content.name,
+            account: content.additionalInfo,
+            issuer: content.rawIssuer,
+            serviceTypeID: content.serviceTypeID,
+            iconType: IconType(optionalWithDefaultRawValue: iconType),
+            iconTypeID: content.iconTypeID,
+            labelTitle: content.labelTitle,
+            labelColor: TintColor(optionalWithDefaultRawValue: labelColor),
+            badgeColor: TintColor(optionalWithDefaultRawValue: badgeColor),
+            period: Period.create(tokenPeriod?.intValue),
+            digits: Digits.create(tokenLength.intValue),
+            algorithm: Algorithm.create(algorithm),
+            tokenType: TokenType.create(tokenType)
+        )
+    }
+}
+
 private extension Collection where Element == ServiceEntity {
     func transformToWidgetService() -> [WidgetService] {
         compactMap { service in

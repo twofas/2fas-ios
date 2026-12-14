@@ -22,14 +22,9 @@ import Common
 
 final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
     private enum Keys: String, CaseIterable {
-        case appLockAttempts
-        case appLockBlockTime
-        case sortType
         case extensionKeysGenerated
         case savedDeviceName
         case unkownCodeCounter = "UnkownCodeCounter"
-        case lockAppUntil
-        case failedPINAttempts
         case widgetWarning = "com.2fas.WidgetWarningStorage"
         case nextToken = "com.2fas.NextTokenStateController-TokenEnabled"
         case isSectionZeroCollapsed = "com.2fas.SectionZeroCollapsedState"
@@ -58,35 +53,31 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
     }
     private let userDefaults = UserDefaults()
     private let sharedDefaults = UserDefaults(suiteName: Config.groupIdentifier)!
+    /// Shared with the extensions; takes over what the app kept in `userDefaults` before
+    private lazy var appLockStorage = AppLockSharedStorage(shared: sharedDefaults, legacy: userDefaults)
 
     var appLockAttempts: AppLockAttempts? {
-        guard let value = userDefaults.string(forKey: Keys.appLockAttempts.rawValue) else { return nil }
-        return AppLockAttempts(rawValue: value)
+        appLockStorage.appLockAttempts
     }
     
     func setAppLockAttempts(_ value: AppLockAttempts) {
-        userDefaults.set(value.rawValue, forKey: Keys.appLockAttempts.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.setAppLockAttempts(value)
     }
     
     var appLockBlockTime: AppLockBlockTime? {
-        guard let value = userDefaults.string(forKey: Keys.appLockBlockTime.rawValue) else { return nil }
-        return AppLockBlockTime(rawValue: value)
+        appLockStorage.appLockBlockTime
     }
     
     func setAppLockBlockTime(_ value: AppLockBlockTime) {
-        userDefaults.set(value.rawValue, forKey: Keys.appLockBlockTime.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.setAppLockBlockTime(value)
     }
 
     var sortType: SortType? {
-        guard let value = userDefaults.string(forKey: Keys.sortType.rawValue) else { return nil }
-        return SortType(rawValue: value)
+        appLockStorage.sortType
     }
     
     func setSortType(_ sortType: SortType) {
-        userDefaults.set(sortType.rawValue, forKey: Keys.sortType.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.setSortType(sortType)
     }
     
     var areExtensionKeysGenerated: Bool {
@@ -123,29 +114,23 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
     }
     
     var lockAppUntil: Date? {
-        guard userDefaults.object(forKey: Keys.lockAppUntil.rawValue) != nil else { return nil }
-        let value = userDefaults.double(forKey: Keys.lockAppUntil.rawValue)
-        let date = Date(timeIntervalSince1970: value)
-        return date
+        appLockStorage.lockAppUntil
     }
     
     func setLockAppUntil(date: Date) {
-        userDefaults.set(date.timeIntervalSince1970, forKey: Keys.lockAppUntil.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.setLockAppUntil(date: date)
     }
     
     func clearLockAppUntil() {
-        userDefaults.set(nil, forKey: Keys.lockAppUntil.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.clearLockAppUntil()
     }
     
     var failedPINAttempts: Int {
-        userDefaults.integer(forKey: Keys.failedPINAttempts.rawValue)
+        appLockStorage.failedPINAttempts
     }
     
     func setFailedPINAttempts(_ value: Int) {
-        userDefaults.set(value, forKey: Keys.failedPINAttempts.rawValue)
-        userDefaults.synchronize()
+        appLockStorage.setFailedPINAttempts(value)
     }
     
     var widgetWarningShown: Bool {
@@ -428,5 +413,6 @@ final class UserDefaultsRepositoryImpl: UserDefaultsRepository {
         }
         userDefaults.synchronize()
         sharedDefaults.synchronize()
+        appLockStorage.clearAll()
     }
 }

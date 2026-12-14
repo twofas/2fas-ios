@@ -30,13 +30,24 @@ enum BiometryStateHashStorage {
         .synchronizable(false)
         .accessibility(.afterFirstUnlockThisDeviceOnly)
     
-    private static let key = "com.2fas.biometryStateHashStorage"
+    private static let appKey = "com.2fas.biometryStateHashStorage"
+    private static let extensionKey = "com.2fas.biometryStateHashStorage.extension"
+    /// An app extension gets its own state from the system, which never matches the app's one – each keeps its own.
+    static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
+    private static var key: String { isExtension ? extensionKey : appKey }
         
     static func save(stateHash: Data) {
         keychainTokens[data: key] = stateHash
     }
     
+    /// Forgets the state of the app and of its extensions
     static func clear() {
+        keychainTokens[data: appKey] = nil
+        keychainTokens[data: extensionKey] = nil
+    }
+    
+    /// Forgets the state kept by this process only
+    static func clearCurrent() {
         keychainTokens[data: key] = nil
     }
     

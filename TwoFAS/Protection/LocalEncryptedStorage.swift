@@ -33,6 +33,8 @@ enum DataKey: String {
     case codeType = "com.2fas.dataKey.codeType"
     case migration = "com.2fas.dataKey.migration"
     case widgetsEnabled = "com.2fas.dataKey.widgetsEnabled"
+    case autoFillPINBypass = "com.2fas.dataKey.autoFillPINBypass"
+    case autoFillBlocked = "com.2fas.dataKey.autoFillBlocked"
     case deviceID = "com.2fas.dataKey.deviceID"
     case publicSigningKeyUploaded = "com.2fas.dataKey.publicSigningKeyUploaded"
     case defaultSectionTitle = "com.2fas.dataKey.defaultSectionTitle"

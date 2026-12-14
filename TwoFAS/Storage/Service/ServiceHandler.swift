@@ -54,6 +54,15 @@ public final class ServiceHandler {
             .groupByCategory
     }
     
+    func listAllForAutoFill(search: String?, sort: SortType) -> ServiceEntity.ServicesWithinSections {
+        ServiceEntity.listAllForAutoFill(on: coreDataStack.context, search: search, sort: sort)
+            .groupByCategory
+    }
+    
+    func findForAutoFill(secret: String) -> ServiceEntity? {
+        ServiceEntity.findForAutoFill(on: coreDataStack.context, secret: secret)
+    }
+    
     func list(services: [ServiceID]) -> [ServiceEntity] {
         ServiceEntity.list(on: coreDataStack.context, services: services)
     }

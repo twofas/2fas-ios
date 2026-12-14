@@ -73,6 +73,13 @@ public final class BiometricAuth {
         storage.remove(for: .bioAuthEnabled)
     }
     
+    /// For an extension, after the user proved who they are with the PIN: the biometry state it compares with is
+    /// taken anew at the next success. The app's own state stays.
+    public func forgetExtensionBiometryState() {
+        guard BiometryStateHashStorage.isExtension else { return }
+        BiometryStateHashStorage.clearCurrent()
+    }
+    
     public func authenticate(reason: String) {
         var error: NSError?
         Log("Authenticating using bio")
@@ -106,7 +113,13 @@ public final class BiometricAuth {
                         let stateHash = context.domainState.biometry.stateHash
                         
                         guard savedStateHash == nil || savedStateHash == stateHash else {
-                            self.disable()
+                            // An extension only refuses: turning biometry off is the app's decision, made
+                            // when it sees the change itself.
+                            if BiometryStateHashStorage.isExtension {
+                                Log("Biometry state changed - refused in the extension")
+                            } else {
+                                self.disable()
+                            }
                             self.delegate?.bioAuthFailed()
                             return
                         }

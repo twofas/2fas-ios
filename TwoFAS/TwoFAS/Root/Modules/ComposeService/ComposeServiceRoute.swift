@@ -24,5 +24,6 @@ enum ComposeServiceRoute: Hashable {
     case userIconInfo
     case advancedSummary
     case browserExtension
+    case autoFillAddresses
     case categorySelection
 }

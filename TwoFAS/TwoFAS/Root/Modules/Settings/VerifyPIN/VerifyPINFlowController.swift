@@ -37,6 +37,7 @@ final class VerifyPINFlowController: FlowController {
         case disable
         case change(currentPINType: PINType)
         case authorize
+        case enableAutoFillPINBypass
     }
 
     private var action: Action?

@@ -63,6 +63,7 @@ extension SettingsMenuPresenter {
         case .about: .about
         case .transfer: .transfer
         case .appearance: .appearance
+        case .autoFill: .autoFill
         case .appleWatch: .appleWatch
         case .faq, .appStorePass, .openPass: nil
         default: nil
@@ -146,6 +147,7 @@ extension SettingsMenuPresenter {
         case .about: navigate(to: .about, force: force)
         case .transfer: navigate(to: .transfer, force: force)
         case .appearance: navigate(to: .appearance, force: force)
+        case .autoFill: navigate(to: .autoFill, force: force)
         case .appleWatch: navigate(to: .appleWatch, force: force)
         @unknown default: break
         }
@@ -189,6 +191,8 @@ private extension SettingsMenuPresenter {
             flowController.toTransfer()
         case .appearance:
             flowController.toAppearance()
+        case .autoFill:
+            flowController.toAutoFill()
         case .appleWatch:
             flowController.toAppleWatch()
         case .appStorePass:
@@ -236,6 +240,7 @@ private extension SettingsMenuPresenter {
         case .about: return .about
         case .transfer: return .transfer
         case .appearance: return .appearance
+        case .autoFill: return .autoFill
         case .appleWatch: return .appleWatch
         @unknown default: return nil
         }

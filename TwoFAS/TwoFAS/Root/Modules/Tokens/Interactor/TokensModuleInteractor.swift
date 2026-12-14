@@ -144,6 +144,7 @@ final class TokensModuleInteractor {
     private let trashInteractor: TrashingServiceInteracting
     private let appStateInteractor: AppStateInteracting
     private let mdmInteractor: MDMInteracting
+    private let autoFillInteractor: AutoFillInteracting
 
     private(set) var categoryData: [CategoryData] = []
     
@@ -174,7 +175,8 @@ final class TokensModuleInteractor {
         appInfoInteractor: AppInfoInteracting,
         trashInteractor: TrashingServiceInteracting,
         appStateInteractor: AppStateInteracting,
-        mdmInteractor: MDMInteracting
+        mdmInteractor: MDMInteracting,
+        autoFillInteractor: AutoFillInteracting
     ) {
         self.appearanceInteractor = appearanceInteractor
         self.serviceDefinitionsInteractor = serviceDefinitionsInteractor
@@ -196,6 +198,7 @@ final class TokensModuleInteractor {
         self.trashInteractor = trashInteractor
         self.appStateInteractor = appStateInteractor
         self.mdmInteractor = mdmInteractor
+        self.autoFillInteractor = autoFillInteractor
 
         setupLinkInteractor()
     }
@@ -499,6 +502,7 @@ extension TokensModuleInteractor: TokensModuleInteracting {
     
     func servicesWereUpdated() {
         widgetsInteractor.reload()
+        autoFillInteractor.reconcile()
     }
     
     func moveService(_ service: ServiceData, from old: IndexPath, to new: IndexPath, newSection: SectionData?) {

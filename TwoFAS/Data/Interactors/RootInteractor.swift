@@ -49,15 +49,18 @@ final class RootInteractor {
     private let mainRepository: MainRepository
     private let camera: CameraPermissionInteracting
     private let push: PushNotificationRegistrationInteracting
+    private let autoFill: AutoFillInteracting
     
     init(
         mainRepository: MainRepository,
         camera: CameraPermissionInteracting,
-        push: PushNotificationRegistrationInteracting
+        push: PushNotificationRegistrationInteracting,
+        autoFill: AutoFillInteracting
     ) {
         self.mainRepository = mainRepository
         self.camera = camera
         self.push = push
+        self.autoFill = autoFill
         
         mainRepository.storageError = { [weak self] error in
             self?.storageError?(error)
@@ -83,6 +86,7 @@ extension RootInteractor: RootInteracting {
             camera, push
         ])
         mainRepository.initialPermissionStateInitialize()
+        autoFill.mergeInboxAndReconcile()
     }
     
     func markIntroAsShown() {
@@ -113,6 +117,7 @@ extension RootInteractor: RootInteracting {
         mainRepository.synchronizeBackup()
         mainRepository.timeVerificationStart()
         mainRepository.securityApplicationDidBecomeActive()
+        autoFill.mergeInboxAndReconcile()
     }
     
     func didRegisterForRemoteNotifications(withDeviceToken deviceToken: Data) {

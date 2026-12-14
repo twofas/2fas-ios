@@ -23,7 +23,7 @@ import Common
 import NetworkStack
 import PushNotifications
 
-protocol MainRepository: AppLockStateStoring {
+protocol MainRepository: AppLockStateStoring, AutoFillStoring, TrashingServiceStoring {
     // MARK: - Security
     var isPINSet: Bool { get }
     var currentCodeLength: Int { get }
@@ -569,6 +569,7 @@ protocol MainRepository: AppLockStateStoring {
     var mdmIsBackupBlocked: Bool { get }
     var mdmIsBiometryBlocked: Bool { get }
     var mdmIsBrowserExtensionBlocked: Bool { get }
+    var mdmIsAutoFillBlocked: Bool { get }
     var mdmLockoutAttempts: AppLockAttempts? { get }
     var mdmLockoutBlockTime: AppLockBlockTime? { get }
     var mdmIsPasscodeRequried: Bool { get }
@@ -591,4 +592,8 @@ protocol MainRepository: AppLockStateStoring {
     
     var localNotificationsHandled: Bool { get }
     func markLocalNotificationsAsHandled()
+
+    // MARK: - AutoFill
+    /// The other AutoFill requirements come from `AutoFillStoring`
+    var autoFillInbox: AutoFillInbox { get }
 }

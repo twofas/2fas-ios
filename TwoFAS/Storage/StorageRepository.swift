@@ -113,6 +113,22 @@ public protocol StorageRepository: AnyObject {
     func updateAuthRequestUsage(for authRequest: PairedAuthRequest)
     func removeAllAuthRequests()
     
+    #if os(iOS)
+    // MARK: - AutoFill associations
+    /// Does nothing when the pair of the secret and the host already exists
+    func createAutoFillAssociation(_ association: AutoFillAssociation)
+    func listAllAutoFillAssociations() -> [AutoFillAssociation]
+    /// Sorted by host
+    func listAutoFillAssociations(for secret: String) -> [AutoFillAssociation]
+    func removeAutoFillAssociation(id: UUID)
+    func removeAutoFillAssociations(for secret: String)
+    func removeAllAutoFillAssociations()
+    /// Removes the associations no not trashed TOTP or Steam service has the secret of. Services are judged by the
+    /// hash of their secret only, so the associations of a service that can't be decrypted now are kept, as are
+    /// associations that can't be decrypted. Returns the number removed.
+    @discardableResult func removeOrphanedAutoFillAssociations() -> Int
+    #endif
+    
     // MARK: - News
     func createNewsEntry(from newsEntry: ListNewsEntry)
     func deleteNewsEntry(with newsEntry: ListNewsEntry)

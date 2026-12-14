@@ -97,6 +97,12 @@ extension SettingsMenuPresenter {
                     icon: .symbol(.squareGrid2x2Fill),
                     title: T.Settings.widgets,
                     accessory: .toggle(kind: .widgets, isOn: areWidgetsOn)
+                ),
+                .init(
+                    icon: .symbol(.keyHorizontalFill),
+                    title: T.Autofill.title,
+                    accessory: .arrow,
+                    action: .navigation(navigatesTo: .autoFill)
                 )
             ],
             footer: T.Settings.displaySelectedServices

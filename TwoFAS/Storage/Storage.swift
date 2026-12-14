@@ -121,7 +121,8 @@ public final class Storage {
                 CoreDataMigrationVersion(rawValue: "TwoFAS5"),
                 CoreDataMigrationVersion(rawValue: "TwoFAS6"),
                 CoreDataMigrationVersion(rawValue: "TwoFAS7"),
-                CoreDataMigrationVersion(rawValue: "TwoFAS8")
+                CoreDataMigrationVersion(rawValue: "TwoFAS8"),
+                CoreDataMigrationVersion(rawValue: "TwoFAS9")
             ]
         )
         // Core Data creates migration policies by class name – they get the cipher from the manager
@@ -238,11 +239,16 @@ public final class Storage {
     
     public func save() { coreDataStack.save()}
     
+    /// For a process that keeps the store open while the main app changes it (an extension): turns the objects read
+    /// so far into faults, so the next reads show what's saved now. Changes not saved are kept.
+    public func refreshObjects() { coreDataStack.context.refreshAllObjects() }
+    
     public var service: ServiceHandler { serviceHandler }
     public var section: SectionHandler { sectionHandler }
     public var category: CategoryHandler { categoryHandler }
     public var log: LogHandler { logHandler }
     public var widgetService: WidgetServiceHandlerType { categoryHandler }
+    public var autoFillService: AutoFillServiceHandlerType { categoryHandler }
     public var storageRepository: StorageRepository { storageRepositoryImpl }
     
     public func reset() {
@@ -251,6 +257,10 @@ public final class Storage {
         serviceHandler.removeAll()
         storageRepositoryImpl.removeAllPairings()
         storageRepositoryImpl.removeAllAuthRequests()
+        #if os(iOS)
+        // The watch model has no AutoFillAssociationEntity
+        storageRepositoryImpl.removeAllAutoFillAssociations()
+        #endif
         // Nothing is left to be deleted elsewhere
         removeDeletions()
         coreDataStack.save()

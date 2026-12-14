@@ -29,13 +29,29 @@ public protocol TrashingServiceInteracting: AnyObject {
     func deleteService(for secret: Secret)
 }
 
+/// What the trashing interactor needs from the main repository
+protocol TrashingServiceStoring: AnyObject {
+    func trashService(_ serviceData: ServiceData)
+    func untrashService(_ serviceData: ServiceData)
+    func listTrashedServices() -> [ServiceData]
+    func trashedService(for secret: String) -> ServiceData?
+    func deleteService(_ serviceData: ServiceData)
+    func synchronizeBackup()
+}
+
 final class TrashingServiceInteractor {
-    private let mainRepository: MainRepository
+    private let mainRepository: TrashingServiceStoring
     private let webExtensionAuthInteractor: WebExtensionAuthInteracting
+    private let autoFillInteractor: AutoFillInteracting
     
-    init(mainRepository: MainRepository, webExtensionAuthInteractor: WebExtensionAuthInteracting) {
+    init(
+        mainRepository: TrashingServiceStoring,
+        webExtensionAuthInteractor: WebExtensionAuthInteracting,
+        autoFillInteractor: AutoFillInteracting
+    ) {
         self.mainRepository = mainRepository
         self.webExtensionAuthInteractor = webExtensionAuthInteractor
+        self.autoFillInteractor = autoFillInteractor
     }
 }
 
@@ -44,6 +60,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         Log("TrashingServiceInteractor - trashService", module: .interactor)
         mainRepository.trashService(serviceData)
         removeAuthRequests(for: serviceData.secret)
+        autoFillInteractor.removeAssociations(for: serviceData.secret)
         mainRepository.synchronizeBackup()
     }
     
@@ -69,6 +86,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         Log("TrashingServiceInteractor - deleteService for service data", module: .interactor)
         mainRepository.deleteService(serviceData)
         removeAuthRequests(for: serviceData.secret)
+        autoFillInteractor.removeAssociations(for: serviceData.secret)
         mainRepository.synchronizeBackup()
     }
     
@@ -77,6 +95,7 @@ extension TrashingServiceInteractor: TrashingServiceInteracting {
         guard let serviceData = mainRepository.trashedService(for: secret) else { return }
         mainRepository.deleteService(serviceData)
         removeAuthRequests(for: secret)
+        autoFillInteractor.removeAssociations(for: secret)
         mainRepository.synchronizeBackup()
     }
 }

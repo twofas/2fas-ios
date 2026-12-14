@@ -32,6 +32,10 @@ extension MainRepositoryImpl {
         mdmRepository.isBrowserExtensionBlocked
     }
     
+    var mdmIsAutoFillBlocked: Bool {
+        mdmRepository.isAutoFillBlocked
+    }
+
     var mdmLockoutAttempts: AppLockAttempts? {
         mdmRepository.lockoutAttepts
     }

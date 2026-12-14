@@ -45,6 +45,7 @@ protocol SettingsMenuFlowControllerParent: AnyObject {
     func toBrowserExtension()
     func toTransfer()
     func toAppearance()
+    func toAutoFill()
     func toAppleWatch()
     func toPopDetailToRoot()
     #if DEV
@@ -62,6 +63,7 @@ protocol SettingsMenuFlowControlling: AnyObject {
     func toAbout()
     func toTransfer()
     func toAppearance()
+    func toAutoFill()
     func toAppleWatch()
     func toTwoPASSAppStore()
     func toOpenTwoPASS()
@@ -113,6 +115,7 @@ extension SettingsMenuFlowController: SettingsMenuFlowControlling {
     func toBrowserExtension() { parent?.toBrowserExtension() }
     func toTransfer() { parent?.toTransfer() }
     func toAppearance() { parent?.toAppearance() }
+    func toAutoFill() { parent?.toAutoFill() }
     func toAppleWatch() { parent?.toAppleWatch() }
     func toTwoPASSAppStore() {
         UIApplication.shared.open(Config.twofasPassAppStoreLink, options: [:], completionHandler: nil)

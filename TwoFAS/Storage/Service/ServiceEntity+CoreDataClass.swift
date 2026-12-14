@@ -418,4 +418,23 @@ final class ServiceEntity: NSManagedObject {
             .map(\.entity)
             .filter { $0.tokenType != TokenType.hotp.rawValue }
     }
+    
+    // MARK: - AutoFill
+    
+    /// Not trashed, readable services without HOTP, filtered by name and account and sorted in memory
+    @nonobjc static func listAllForAutoFill(
+        on context: NSManagedObjectContext,
+        search: String?,
+        sort: SortType
+    ) -> [ServiceEntity] {
+        listItems(on: context, phrase: search, sort: sort, ids: [])
+            .filter { $0.tokenType != TokenType.hotp.rawValue }
+    }
+    
+    /// Not trashed, readable, without HOTP. Unlike `findService(on:secret:)` it changes nothing (no duplicate removal).
+    @nonobjc static func findForAutoFill(on context: NSManagedObjectContext, secret: String) -> ServiceEntity? {
+        guard let secretHash = Self.secretHash(for: secret, on: context) else { return nil }
+        return listItemsWithOptions(on: context, options: .findNotTrashedBySecretHash(secretHash))
+            .first { $0.tokenType != TokenType.hotp.rawValue && $0.content != nil }
+    }
 }

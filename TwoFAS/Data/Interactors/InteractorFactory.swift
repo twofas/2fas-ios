@@ -23,19 +23,32 @@ import Common
 public final class InteractorFactory {
     public static let shared = InteractorFactory()
     
+    private lazy var sharedAutoFillInteractor: AutoFillInteracting = AutoFillInteractor(
+        storage: MainRepositoryImpl.shared,
+        inbox: MainRepositoryImpl.shared.autoFillInbox,
+        identityStore: AutoFillIdentityStore()
+    )
+    
     public func rootInteractor() -> RootInteracting {
         RootInteractor(
             mainRepository: MainRepositoryImpl.shared,
             camera: cameraPermissionInteractor(),
-            push: pushNotificationRegistrationInteractor()
+            push: pushNotificationRegistrationInteractor(),
+            autoFill: autoFillInteractor()
         )
     }
     
     public func trashingServiceInteractor() -> TrashingServiceInteracting {
         TrashingServiceInteractor(
             mainRepository: MainRepositoryImpl.shared,
-            webExtensionAuthInteractor: webExtensionAuthInteractor()
+            webExtensionAuthInteractor: webExtensionAuthInteractor(),
+            autoFillInteractor: autoFillInteractor()
         )
+    }
+    
+    /// One instance, so that all reconciliations of the credential identity store go through the same queue
+    public func autoFillInteractor() -> AutoFillInteracting {
+        sharedAutoFillInteractor
     }
     
     public func serviceModifyInteractor() -> ServiceModifyInteracting {
@@ -246,6 +259,7 @@ public final class InteractorFactory {
             mainRepository: MainRepositoryImpl.shared,
             pairingInteractor: pairingWebExtensionInteractor(),
             cloudBackupStateInteractor: cloudBackupStateInteractor(listenerID: "MDMInteractor"),
+            autoFillInteractor: autoFillInteractor(),
             monitorCloudState: monitorCloudState
         )
     }

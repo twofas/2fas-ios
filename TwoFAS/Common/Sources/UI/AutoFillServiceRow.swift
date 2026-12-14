@@ -23,6 +23,10 @@ import Common
 /// A service in the AutoFill list: its icon, name and account. Never its code.
 public struct AutoFillServiceRow: View {
     private static let iconSize: CGFloat = 36
+    private static let badgeWidth: CGFloat = 4
+    
+    @Environment(\.colorScheme)
+    private var colorScheme
     
     private let service: AutoFillService
     
@@ -32,6 +36,11 @@ public struct AutoFillServiceRow: View {
     
     public var body: some View {
         HStack(spacing: .ML) {
+            Capsule()
+                .fill(service.badgeColor.color(for: colorScheme))
+                .frame(width: Self.badgeWidth)
+                .padding(.vertical, .S)
+            
             ServiceIconView(icon: icon, dimension: Self.iconSize)
             
             VStack(alignment: .leading, spacing: .XS) {
@@ -75,6 +84,9 @@ public struct AutoFillServiceRow: View {
         var parts = [service.name]
         if let account {
             parts.append(account)
+        }
+        if service.badgeColor != .default {
+            parts.append(T.Voiceover.badgeColor(service.badgeColor.localizedName))
         }
         if service.iconType == .label, !service.labelTitle.isEmpty {
             parts.append(service.labelTitle)

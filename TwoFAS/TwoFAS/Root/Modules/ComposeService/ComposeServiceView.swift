@@ -47,7 +47,7 @@ struct ComposeServiceView: View {
                         additionalInfoSection
                         advancedSection
                         personalizationSection
-                        if presenter.isBrowserExtensionAllowed {
+                        if presenter.isOtherSectionVisible {
                             otherSection
                         }
                         deleteSection
@@ -265,12 +265,27 @@ struct ComposeServiceView: View {
             sectionHeader(T.Tokens.addManualOther)
 
             VStack(spacing: .zero) {
-                navigationRow(
-                    title: T.Browser.browserExtension,
-                    accessory: .arrow,
-                    isEnabled: presenter.isWebExtensionActive,
-                    action: { presenter.handleBrowserExtension() }
-                )
+                if presenter.isBrowserExtensionAllowed {
+                    navigationRow(
+                        title: T.Browser.browserExtension,
+                        accessory: .arrow,
+                        isEnabled: presenter.isWebExtensionActive,
+                        action: { presenter.handleBrowserExtension() }
+                    )
+                }
+
+                if presenter.isBrowserExtensionAllowed && presenter.isAutoFillAddressesAvailable {
+                    separator()
+                }
+
+                if presenter.isAutoFillAddressesAvailable {
+                    navigationRow(
+                        title: T.Autofill.linkedAddresses,
+                        accessory: .text("\(presenter.autoFillAddressesCount)"),
+                        isEnabled: true,
+                        action: { presenter.handleAutoFillAddresses() }
+                    )
+                }
             }
             .groupedSectionBackground(isElevated: true)
         }

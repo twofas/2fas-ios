@@ -33,4 +33,20 @@ public final class ExtensionsStorage {
     public var areWidgetsEnabled: Bool {
         storage.boolValue(for: .widgetsEnabled)
     }
+    
+    public func saveAutoFillPINBypassEnabled(_ value: Bool) {
+        storage.saveBool(for: .autoFillPINBypass, value: value)
+    }
+    
+    public var isAutoFillPINBypassEnabled: Bool {
+        storage.boolValue(for: .autoFillPINBypass)
+    }
+    
+    public func saveAutoFillBlocked(_ value: Bool) {
+        storage.saveBool(for: .autoFillBlocked, value: value)
+    }
+    
+    public var isAutoFillBlocked: Bool {
+        storage.boolValue(for: .autoFillBlocked)
+    }
 }

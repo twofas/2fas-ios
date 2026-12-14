@@ -70,6 +70,9 @@ protocol ComposeServiceModuleInteracting: AnyObject {
     var serviceData: ServiceData? { get }
     
     var isBrowserExtensionAllowed: Bool { get }
+    /// The service exists, is not HOTP and AutoFill isn't blocked by MDM
+    var isAutoFillAddressesAvailable: Bool { get }
+    var autoFillAddressesCount: Int { get }
     
     var isSecretCopyingBlocked: Bool { get }
     
@@ -145,6 +148,7 @@ final class ComposeServiceModuleInteractor {
     private let serviceDefinitionInteractor: ServiceDefinitionInteracting
     private let mdmInteractor: MDMInteracting
     private let qrCodeGeneratorInteractor: QRCodeGeneratorInteracting
+    private let autoFillInteractor: AutoFillInteracting
     
     private(set) var serviceData: ServiceData?
     
@@ -158,7 +162,8 @@ final class ComposeServiceModuleInteractor {
         notificationsInteractor: NotificationInteracting,
         serviceDefinitionInteractor: ServiceDefinitionInteracting,
         mdmInteractor: MDMInteracting,
-        qrCodeGeneratorInteractor: QRCodeGeneratorInteracting
+        qrCodeGeneratorInteractor: QRCodeGeneratorInteracting,
+        autoFillInteractor: AutoFillInteracting
     ) {
         self.modifyInteractor = modifyInteractor
         self.trashingServiceInteractor = trashingServiceInteractor
@@ -170,6 +175,7 @@ final class ComposeServiceModuleInteractor {
         self.serviceDefinitionInteractor = serviceDefinitionInteractor
         self.mdmInteractor = mdmInteractor
         self.qrCodeGeneratorInteractor = qrCodeGeneratorInteractor
+        self.autoFillInteractor = autoFillInteractor
         
         updateValues()
     }
@@ -195,6 +201,16 @@ extension ComposeServiceModuleInteractor: ComposeServiceModuleInteracting {
     
     var isBrowserExtensionAllowed: Bool {
         !mdmInteractor.isBrowserExtensionBlocked
+    }
+    
+    var isAutoFillAddressesAvailable: Bool {
+        guard let serviceData else { return false }
+        return serviceData.tokenType != .hotp && !autoFillInteractor.isBlocked
+    }
+    
+    var autoFillAddressesCount: Int {
+        guard let serviceData else { return 0 }
+        return autoFillInteractor.associations(for: serviceData.secret).count
     }
     
     func setServiceName(_ newServiceName: String?) {

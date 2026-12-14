@@ -47,9 +47,9 @@ final class ThrowingMigrationPolicy: NSEntityMigrationPolicy {
 }
 
 final class CoreDataMigratorTests: XCTestCase {
-    private static let currentVersionName = "TwoFAS8"
+    private static let currentVersionName = "TwoFAS9"
     private static let versionNames = [
-        "TwoFAS", "TwoFAS2", "TwoFAS3", "TwoFAS4", "TwoFAS5", "TwoFAS6", "TwoFAS7", currentVersionName
+        "TwoFAS", "TwoFAS2", "TwoFAS3", "TwoFAS4", "TwoFAS5", "TwoFAS6", "TwoFAS7", "TwoFAS8", currentVersionName
     ]
 
     /// Title of the sections that are only in the uncheckpointed WAL of `makeStoreWithUncheckpointedWAL`
@@ -619,7 +619,7 @@ final class CoreDataMigratorTests: XCTestCase {
 
         try migrator.migrateStoreToCurrentVersion(at: storeURL)
 
-        XCTAssertEqual(steps, ["TwoFAS5->TwoFAS6", "TwoFAS6->TwoFAS7", "TwoFAS7->TwoFAS8"])
+        XCTAssertEqual(steps, ["TwoFAS5->TwoFAS6", "TwoFAS6->TwoFAS7", "TwoFAS7->TwoFAS8", "TwoFAS8->TwoFAS9"])
         XCTAssertEqual(try countSections(in: makeStack(migrator: nil).context), 1)
     }
 

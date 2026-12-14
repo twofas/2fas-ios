@@ -40,6 +40,17 @@ Disables biometry on next run.
 Blocks usage of Browser Extension.
 ### Existing deployment
 Unpairs the device.
+## Block AutoFill
+### Key
+`blockAutoFill`
+### Value type
+`bool`
+### Value
+`true` to block AutoFill, `null` or `false` otherwise.
+### Description
+Blocks filling verification codes from the keyboard. The setting takes effect in the AutoFill extension after 2FAS is next opened: the app applies the managed configuration, the extension can't read it.
+### Existing deployment
+Removes keyboard suggestions; linked websites are kept.
 ## Lockout - Attempts
 ### Key
 `lockoutAttempts`

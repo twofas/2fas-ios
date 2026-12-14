@@ -23,7 +23,7 @@ import CoreData
 @testable import Protection
 @testable import Storage
 
-/// TwoFAS7 (obfuscated secrets, plaintext fields) → TwoFAS8 (hashes + sealed content)
+/// TwoFAS7 (obfuscated secrets, plaintext fields) → TwoFAS8 (hashes + sealed content) → TwoFAS9 (AutoFill associations)
 final class StorageMigrationTests: XCTestCase {
     /// A `ServiceEntity` row of the TwoFAS7 model
     private struct LegacyService {
@@ -459,6 +459,23 @@ final class StorageMigrationTests: XCTestCase {
         XCTAssertFalse(storage.isMigrationDeferred)
     }
 
+    func testMigratesTwoFAS8StoreToTwoFAS9KeepingData() throws {
+        let secrets = ["EIGHTSECRETALPHA", "EIGHTSECRETBETA"]
+        try makeTwoFAS8Store(at: storeURL, secrets: secrets)
+        XCTAssertTrue(try isStore(compatibleWith: "TwoFAS8"))
+
+        let repo = openMigratedStorage().storageRepository
+
+        XCTAssertTrue(try isStore(compatibleWith: "TwoFAS9"))
+        XCTAssertEqual(try countRows(of: "ServiceEntity"), 2)
+        XCTAssertEqual(try countRows(of: "AuthRequestEntity"), 1)
+        XCTAssertEqual(try countRows(of: "AutoFillAssociationEntity"), 0)
+        // The sealed content still opens – the hashes and the associated data are copied as they are
+        XCTAssertEqual(Set(repo.listAllExistingServices().map(\.secret)), Set(secrets))
+        XCTAssertEqual(repo.findService(for: secrets[0])?.name, "Name \(secrets[0])")
+        XCTAssertEqual(repo.listAllAuthRequests(for: secrets[0]).map(\.domain), [domain])
+    }
+
     func testPoliciesThrowWithoutCipher() throws {
         let sourceModel = try model(named: "TwoFAS7")
         let manager = NSMigrationManager(sourceModel: sourceModel, destinationModel: try model(named: "TwoFAS8"))
@@ -550,6 +567,54 @@ final class StorageMigrationTests: XCTestCase {
                 insert(duplicate, into: context)
                 try context.save()
             }
+        }
+        try coordinator.remove(store)
+    }
+
+    /// A TwoFAS8 store with sealed rows, written through the entity classes on the TwoFAS8 model
+    private func makeTwoFAS8Store(at url: URL, secrets: [String]) throws {
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: try model(named: "TwoFAS8"))
+        let store = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType,
+            configurationName: nil,
+            at: url,
+            options: nil
+        )
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        context.setLocalStorageCipher(cipher)
+        let domain = domain
+        try context.performAndWait {
+            for (index, secret) in secrets.enumerated() {
+                ServiceEntity.create(
+                    on: context,
+                    name: "Name \(secret)",
+                    secret: secret,
+                    serviceTypeID: nil,
+                    additionalInfo: nil,
+                    rawIssuer: nil,
+                    otpAuth: nil,
+                    creationDate: Date(timeIntervalSinceReferenceDate: 700_000_000),
+                    modificationDate: Date(timeIntervalSinceReferenceDate: 700_000_000),
+                    tokenPeriod: 30,
+                    tokenLength: 6,
+                    badgeColor: nil,
+                    iconType: "label",
+                    iconTypeID: UUID(),
+                    labelColor: "default",
+                    labelTitle: "LT",
+                    sectionID: nil,
+                    sectionOrder: index,
+                    algorithm: "SHA1",
+                    counter: nil,
+                    tokenType: "TOTP",
+                    source: "manual"
+                )
+            }
+            if let first = secrets.first {
+                AuthRequestEntity.create(on: context, secret: first, extensionID: extensionID, domain: domain)
+            }
+            try context.save()
         }
         try coordinator.remove(store)
     }

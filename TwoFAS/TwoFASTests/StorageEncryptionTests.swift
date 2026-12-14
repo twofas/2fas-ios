@@ -936,6 +936,21 @@ extension StorageEncryptionTests {
         XCTAssertTrue(DeletedSectionEntity.listAll(on: context).isEmpty)
     }
 
+    /// Rows sealed with another key can't be read, but they don't stay behind
+    func testResetRemovesAutoFillAssociationsOfAnotherKey() throws {
+        repo.createAutoFillAssociation(
+            AutoFillAssociation(id: UUID(), secret: "AAAA", host: "github.com", createdAt: Date())
+        )
+        reopenStorage(cipher: makeTestCipher())
+        XCTAssertTrue(repo.listAllAutoFillAssociations().isEmpty)
+        let request = NSFetchRequest<NSFetchRequestResult>(entityName: "AutoFillAssociationEntity")
+        XCTAssertEqual(try context.count(for: request), 1)
+
+        storage.reset()
+
+        XCTAssertEqual(try context.count(for: request), 0)
+    }
+
     func testSectionTitleIsSealed() throws {
         storage.section.create(with: "SectionTitleMarker")
         storage.save()

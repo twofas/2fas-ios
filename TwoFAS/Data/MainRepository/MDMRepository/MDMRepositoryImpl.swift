@@ -29,6 +29,7 @@ final class MDMRepositoryImpl {
         case isBackupBlocked = "blockBackup"
         case isBiometryBlocked = "blockBiometry"
         case isBrowserExtensionBlocked = "blockBrowserExtension"
+        case isAutoFillBlocked = "blockAutoFill"
         case lockoutAttempts = "lockoutAttempts"
         case lockoutBlockTime = "lockoutBlockTime"
         case isPasscodeRequried = "requirePasscode"
@@ -37,6 +38,7 @@ final class MDMRepositoryImpl {
     private let isBackupBlockedDefaultValue = false
     private let isBiometryBlockedDefaultValue = false
     private let isBrowserExtensionBlockedDefaultValue = false
+    private let isAutoFillBlockedDefaultValue = false
     private let isPasscodeRequriedDefaultValue = false
     
     init() {
@@ -66,6 +68,13 @@ extension MDMRepositoryImpl: MDMRepository {
     var isBrowserExtensionBlocked: Bool {
         guard let value = settings[SettingsKeys.isBrowserExtensionBlocked.rawValue] as? Bool else {
             return isBrowserExtensionBlockedDefaultValue
+        }
+        return value
+    }
+    
+    var isAutoFillBlocked: Bool {
+        guard let value = settings[SettingsKeys.isAutoFillBlocked.rawValue] as? Bool else {
+            return isAutoFillBlockedDefaultValue
         }
         return value
     }

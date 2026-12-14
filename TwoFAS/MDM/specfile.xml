@@ -15,6 +15,10 @@
 			<constraints nullable="true">
             </constraints>
 		</boolean>
+		<boolean keyName="blockAutoFill">
+			<constraints nullable="true">
+            </constraints>
+		</boolean>
 		<integer keyName="lockoutAttempts">
 			<constraints nullable="true">
 				<values>
@@ -62,6 +66,14 @@
 			</label>
 			<description>
 				<language value="en-US">Blocks usage of Browser Extension</language>
+			</description>
+		</field>
+		<field keyName="blockAutoFill" type="checkbox">
+			<label>
+				<language value="en-US">Block AutoFill</language>
+			</label>
+			<description>
+				<language value="en-US">Blocks filling verification codes from the keyboard</language>
 			</description>
 		</field>
 		<field keyName="lockoutAttempts" type="input">

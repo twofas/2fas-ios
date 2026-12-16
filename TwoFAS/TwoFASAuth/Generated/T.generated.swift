@@ -347,6 +347,58 @@ internal enum T {
     /// Go to 2FAS Backup settings
     internal static let installationSecondStepLink = T.tr("Localizable", "appleWatch__installation_second_step_link", fallback: "Go to 2FAS Backup settings")
   }
+  internal enum Autofill {
+    /// Add website
+    internal static let addAddress = T.tr("Localizable", "autofill__add_address", fallback: "Add website")
+    /// This website is already linked.
+    internal static let addressDuplicate = T.tr("Localizable", "autofill__address_duplicate", fallback: "This website is already linked.")
+    /// Enter a valid website address.
+    internal static let addressInvalid = T.tr("Localizable", "autofill__address_invalid", fallback: "Enter a valid website address.")
+    /// example.com
+    internal static let addressPlaceholder = T.tr("Localizable", "autofill__address_placeholder", fallback: "example.com")
+    /// Unlock to fill the code
+    internal static let biometryReason = T.tr("Localizable", "autofill__biometry_reason", fallback: "Unlock to fill the code")
+    /// Filling codes is blocked by your organization.
+    internal static let blockedDescription = T.tr("Localizable", "autofill__blocked_description", fallback: "Filling codes is blocked by your organization.")
+    /// Add a service in 2FAS to fill its codes here.
+    internal static let emptyDescription = T.tr("Localizable", "autofill__empty_description", fallback: "Add a service in 2FAS to fill its codes here.")
+    /// No services
+    internal static let emptyTitle = T.tr("Localizable", "autofill__empty_title", fallback: "No services")
+    /// Fill codes from 2FAS
+    internal static let enable = T.tr("Localizable", "autofill__enable", fallback: "Fill codes from 2FAS")
+    /// Lets you fill verification codes directly in Safari and apps. Turn it on or off in system Settings.
+    internal static let enableFooter = T.tr("Localizable", "autofill__enable_footer", fallback: "Lets you fill verification codes directly in Safari and apps. Turn it on or off in system Settings.")
+    /// Always use for %@
+    internal static func linkPermanently(_ p1: Any) -> String {
+      return T.tr("Localizable", "autofill__link_permanently", String(describing: p1), fallback: "Always use for %@")
+    }
+    /// Linked websites
+    internal static let linkedAddresses = T.tr("Localizable", "autofill__linked_addresses", fallback: "Linked websites")
+    /// Codes for this service are suggested on these websites.
+    internal static let linkedAddressesFooter = T.tr("Localizable", "autofill__linked_addresses_footer", fallback: "Codes for this service are suggested on these websites.")
+    /// Managed by your organization
+    internal static let managedByOrganization = T.tr("Localizable", "autofill__managed_by_organization", fallback: "Managed by your organization")
+    /// Remove this website?
+    internal static let removeAddressTitle = T.tr("Localizable", "autofill__remove_address_title", fallback: "Remove this website?")
+    /// Select service
+    internal static let selectService = T.tr("Localizable", "autofill__select_service", fallback: "Select service")
+    /// Fill linked services without PIN
+    internal static let skipPin = T.tr("Localizable", "autofill__skip_pin", fallback: "Fill linked services without PIN")
+    /// Codes for services linked to a website are filled from the keyboard suggestion without asking for your PIN or biometrics.
+    internal static let skipPinFooter = T.tr("Localizable", "autofill__skip_pin_footer", fallback: "Codes for services linked to a website are filled from the keyboard suggestion without asking for your PIN or biometrics.")
+    /// Off
+    internal static let statusOff = T.tr("Localizable", "autofill__status_off", fallback: "Off")
+    /// On
+    internal static let statusOn = T.tr("Localizable", "autofill__status_on", fallback: "On")
+    /// Suggested
+    internal static let suggested = T.tr("Localizable", "autofill__suggested", fallback: "Suggested")
+    /// AutoFill codes
+    internal static let title = T.tr("Localizable", "autofill__title", fallback: "AutoFill codes")
+    /// Open 2FAS to finish updating, then try again.
+    internal static let unavailableDescription = T.tr("Localizable", "autofill__unavailable_description", fallback: "Open 2FAS to finish updating, then try again.")
+    /// 2FAS needs to be opened
+    internal static let unavailableTitle = T.tr("Localizable", "autofill__unavailable_title", fallback: "2FAS needs to be opened")
+  }
   internal enum Backup {
     /// 2FAS Backup
     internal static let _2fasBackup = T.tr("Localizable", "backup__2fas_backup", fallback: "2FAS Backup")
